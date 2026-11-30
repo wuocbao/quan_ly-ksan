@@ -1098,10 +1098,21 @@ try {
           const cur = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
           const d = doc.data();
           if (Array.isArray(d.rooms)) cur.rooms = d.rooms;
-          // Không lưu danh sách tài khoản/mật khẩu nội bộ (d.users) xuống localStorage ở trang khách hàng
-          if (cur.users) delete cur.users;
+          // Không chép d.users từ Firestore xuống máy khách, nhưng giữ nguyên dữ liệu quản trị cục bộ (cur.users, cur.dt, cur.ca) nếu đang mở cùng trình duyệt
           if (Array.isArray(d.menu)) cur.menu = d.menu;
           if (d.settings) cur.settings = d.settings;
+          if (Array.isArray(d.dt)) {
+            const invMap = new Map();
+            try {
+              const savedInv = JSON.parse(localStorage.getItem('ks_invoices') || '[]');
+              savedInv.forEach(x => { if (x && x.code) invMap.set(x.code, x); });
+            } catch (e) {}
+            (Array.isArray(cur.dt) ? cur.dt : []).forEach(x => { if (x && x.code) invMap.set(x.code, x); });
+            d.dt.forEach(x => { if (x && x.code) invMap.set(x.code, x); });
+            cur.dt = Array.from(invMap.values());
+            try { localStorage.setItem('ks_invoices', JSON.stringify(cur.dt)); } catch (e) {}
+          }
+          if (Array.isArray(d.ca)) cur.ca = d.ca;
           localStorage.setItem('ks_web_v1', JSON.stringify(cur));
           updateLiveRoomBadges();
         } catch (err) {}
@@ -1306,6 +1317,50 @@ async function sendBook() {
     }
   }
 
+  // 3. Tự động gửi thông báo đơn đặt phòng mới về Email chủ khách sạn (qbao308.01@gmail.com) & CC cho khách
+  try {
+    const sData = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
+    const st = (sData && sData.settings) || {};
+    const ownerMail = (st.ownerEmail || 'qbao308.01@gmail.com').trim();
+    const gasUrl = (st.gasMailUrl || '').trim();
+    const subj = `[MY HOTEL] Yêu cầu đặt phòng mới ${id} - ${ten} (${sdt})`;
+    const durStr = kieu === 'gio' ? `${sl} giờ (nhận lúc ${gioVao})` : `${sl} đêm`;
+    if (gasUrl && gasUrl.startsWith('https://script.google.com/')) {
+      fetch(gasUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          to: email || ownerMail,
+          cc: (email && email !== ownerMail) ? ownerMail : '',
+          subject: subj,
+          body: `MY HOTEL đã tiếp nhận yêu cầu đặt phòng ${id}\n• Khách hàng: ${ten} (${sdt})\n• Chi nhánh: ${branch}\n• Hạng phòng: ${loai} (${soPhong} phòng)\n• Ngày nhận: ${ngay} (${durStr})\n• Thanh toán: ${payMode}`
+        })
+      }).catch(() => {});
+    } else if (ownerMail) {
+      fetch(`https://formsubmit.co/ajax/${encodeURIComponent(ownerMail)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          _subject: subj,
+          _template: 'table',
+          _cc: (email && email !== ownerMail) ? email : undefined,
+          _replyto: email || undefined,
+          'Trạng thái': '🆕 YÊU CẦU ĐẶT PHÒNG MỚI TRÊN WEBSITE',
+          'Mã đặt phòng': id,
+          'Khách hàng': `${ten} (${sdt})`,
+          'Email khách': email || 'Không cung cấp',
+          'Chi nhánh': branch,
+          'Hạng phòng & Số lượng': `${loai} (${soPhong} phòng)`,
+          'Ngày nhận & Thời lượng': `${ngay} · ${durStr}`,
+          'Số lượng khách': khach,
+          'Hình thức thanh toán': payMode,
+          'Ghi chú': note || 'Không có'
+        })
+      }).catch(() => {});
+    }
+  } catch (e) {}
+
   try {
     localStorage.setItem('ks_guest_profile', JSON.stringify({ ten, sdt, email }));
     localStorage.setItem('ks_chatbot_guest_name', `${ten} (${sdt})`);
@@ -1485,12 +1540,16 @@ async function tra() {
     }
   }
 
-  // 2. Nếu chưa thấy, tìm trong LocalStorage (ks_web_v1 dt)
+  // 2. Nếu chưa thấy, tìm trong LocalStorage (ks_invoices và ks_web_v1 dt)
   if (!v) {
     try {
-      const sData = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
-      if (sData && sData.dt) {
-        v = sData.dt.find(x => x.code === code);
+      const invList = JSON.parse(localStorage.getItem('ks_invoices') || '[]');
+      if (Array.isArray(invList)) v = invList.find(x => x && x.code === code);
+      if (!v) {
+        const sData = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
+        if (sData && Array.isArray(sData.dt)) {
+          v = sData.dt.find(x => x && x.code === code);
+        }
       }
     } catch (e) {}
   }
