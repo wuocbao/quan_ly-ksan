@@ -12,7 +12,10 @@
   const STORAGE_KEY = 'ks_chatbot_history_v1';
   const LIVE_MODE_KEY = 'ks_chatbot_live_mode';
   const GUEST_NAME_KEY = 'ks_chatbot_guest_name';
+  const CSKH_PING_TS_KEY = 'ks_chatbot_cskh_ping_ts';
   const CSKH_ROOM_ID = 0; // room = 0 đại diện cho kênh CSKH Website 24/7 trong trang Quản trị
+  let lastMsgSentTs = 0;
+  let lastMsgSentText = '';
 
   function getHotelLiveState() {
     try {
@@ -60,9 +63,9 @@
     const state = getHotelLiveState();
     const settings = (state && state.settings) || {
       hotelName: 'MY HOTEL RESORT',
-      hotelAddress: '123 Đường Bờ Biển, Bãi Sau, TP. Vũng Tàu',
-      hotline: '0900 000 000',
-      email: 'hotro@myhotel.vn'
+      hotelAddress: '451 Lê Văn Việt, P. Tăng Nhơn Phú A, TP. Thủ Đức, TP. Hồ Chí Minh',
+      hotline: '0901 888 900',
+      email: 'cskh@myhotel.vn'
     };
 
     let stdDay = 300000, stdHour = 60000, vipDay = 600000, vipHour = 120000;
@@ -133,9 +136,19 @@
     // 5. Tra cứu trạng thái đơn đặt phòng & Hóa đơn
     if (q.includes('tra cứu') || q.includes('hóa đơn') || q.includes('bill') || q.includes('mã đơn') || q.includes('đơn đặt')) {
       return {
-        html: `🔍 <b>Tra cứu trực tuyến:</b><br>` +
-              `Quý khách có thể nhập <b>Mã hóa đơn</b> (<code>HD...</code>) hoặc <b>Mã đặt phòng</b> (<code>bk_...</code>) hoặc <b>Số điện thoại</b> tại mục Tra cứu trên trang chủ để xem trạng thái duyệt phòng &amp; chi tiết hóa đơn.<br>` +
+        html: `🔍 <b>Tra cứu trực tuyến bảo mật:</b><br>` +
+              `Quý khách nhập <b>Mã đặt phòng</b> (<code>bk_...</code>) hoặc <b>Mã hóa đơn</b> (<code>HD...</code>) kèm <b>4 số cuối SĐT</b> tại mục Tra cứu trên trang chủ để xem trạng thái duyệt phòng &amp; chi tiết hóa đơn.<br>` +
               `<button type="button" class="chatbot-inline-btn" data-cb-action="go-invoice">🔍 Đi tới mục Tra Cứu Ngay</button>`
+      };
+    }
+
+    // 5b. Hệ thống chi nhánh & Địa chỉ
+    if (q.includes('chi nhánh') || q.includes('địa chỉ') || q.includes('ở đâu') || q.includes('lê văn việt') || q.includes('nha trang') || q.includes('vũng tàu') || q.includes('hồ chí minh')) {
+      return {
+        html: `📍 <b>Hệ thống 3 chi nhánh MY HOTEL RESORT:</b><br>` +
+              `1️⃣ <b>TP. Hồ Chí Minh (Trụ sở):</b> 451 Lê Văn Việt, P. Tăng Nhơn Phú A, TP. Thủ Đức, TP. Hồ Chí Minh — ĐT: (028) 3896 6789 · 0901 888 901<br>` +
+              `2️⃣ <b>Nha Trang (Resort Biển):</b> 45 Trần Phú, P. Lộc Thọ, TP. Nha Trang — ĐT: (0258) 352 6789 · 0901 888 902<br>` +
+              `3️⃣ <b>Vũng Tàu (Resort Biển):</b> 123 Thùy Vân, Bãi Sau, TP. Vũng Tàu — ĐT: (0254) 385 6789 · 0901 888 903`
       };
     }
 
@@ -156,10 +169,9 @@
     if (q.includes('dịch vụ') || q.includes('tiện ích') || q.includes('ăn uống') || q.includes('gọi món') || q.includes('qr') || q.includes('giặt ủi') || q.includes('thuê xe') || q.includes('spa') || q.includes('buffet')) {
       return {
         html: `🍽️ <b>Dịch vụ &amp; Tiện ích nổi bật tại khách sạn:</b><br>` +
-              `• <b>Gọi món tận phòng qua QR:</b> Quét mã QR tại bàn đầu giường để đặt đồ ăn, thức uống nóng sốt phục vụ trong 15 phút.<br>` +
+              `• <b>Gọi món tận phòng qua QR:</b> Sau khi Check-in nhận phòng, Quý khách quét mã QR tại bàn đầu giường để đặt đồ ăn, thức uống nóng sốt phục vụ trong 15 phút.<br>` +
               `• <b>Chat Lễ tân &amp; Nút SOS 24/7:</b> Nhắn tin yêu cầu thêm khăn, dọn phòng hoặc bấm nút khẩn cấp ngay trên giao diện QR.<br>` +
-              `• <b>Dịch vụ Giặt ủi &amp; Thuê xe máy:</b> Giặt ủi (50.000 ₫) và thuê xe máy (150.000 ₫/ngày) — đăng ký tại quầy lễ tân.<br>` +
-              `<button type="button" class="chatbot-inline-btn" data-cb-action="open-qr-demo">📱 Xem Thử Giao Diện QR Phòng</button>`
+              `• <b>Dịch vụ Giặt ủi &amp; Thuê xe máy:</b> Giặt ủi (50.000 ₫) và thuê xe máy (150.000 ₫/ngày) — đăng ký tại quầy lễ tân.`
       };
     }
 
@@ -200,29 +212,43 @@
     } catch (e) {}
   }
 
-  // Đẩy tin nhắn CSKH trực tuyến vào hệ thống Chat của Lễ tân (room = 0: CSKH Web)
-  function sendToReceptionistLiveChat(guestName, text) {
-    const msgObj = {
-      id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-      room: CSKH_ROOM_ID,
-      from: 'khach',
-      name: guestName || 'Khách Web (CSKH 24/7)',
-      text,
-      t: Date.now()
-    };
+  // Đẩy tin nhắn CSKH trực tuyến vào hệ thống Chat của Lễ tân (room = 0: CSKH Web) - có chặn spam & chống trùng lặp
+  function sendToReceptionistLiveChat(guestName, text, isPing = false) {
+    const cleanText = String(text || '').trim().slice(0, 500);
+    if (!cleanText) return false;
 
     try {
       const chatArr = JSON.parse(localStorage.getItem('ks_chat') || '[]');
-      chatArr.push(msgObj);
-      localStorage.setItem('ks_chat', JSON.stringify(chatArr));
-    } catch (e) {}
+      // Nếu là tín hiệu gọi nhân viên (isPing) mà trong kênh CSKH đã có tín hiệu tương tự trong 2 phút qua -> không gửi trùng nữa
+      if (isPing) {
+        const lastPing = Number(localStorage.getItem(CSKH_PING_TS_KEY) || 0);
+        const alreadyHasPing = chatArr.some(m => Number(m.room) === CSKH_ROOM_ID && String(m.text || '').includes('[Yêu cầu kết nối]'));
+        if (alreadyHasPing || (Date.now() - lastPing < 120000)) {
+          return false;
+        }
+        localStorage.setItem(CSKH_PING_TS_KEY, String(Date.now()));
+      }
 
-    try {
+      const msgObj = {
+        id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        room: CSKH_ROOM_ID,
+        from: 'khach',
+        name: guestName || 'Khách Web (CSKH 24/7)',
+        text: cleanText,
+        t: Date.now()
+      };
+
+      chatArr.push(msgObj);
+      localStorage.setItem('ks_chat', JSON.stringify(chatArr.slice(-100)));
+
       const db = window.DB || (window.firebase && window.firebase.apps && window.firebase.apps.length ? window.firebase.firestore() : null);
       if (db) {
         db.collection('chat').doc(msgObj.id).set(msgObj).catch(() => {});
       }
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   function initChatbot() {
@@ -320,14 +346,21 @@
       titleEl.textContent = isLiveCSKH ? 'Nhân viên CSKH 24/7' : 'Trợ lý khách sạn';
       avatarEl.textContent = isLiveCSKH ? '👩‍💼' : '🛎️';
       inputEl.placeholder = isLiveCSKH ? 'Nhắn trực tiếp cho nhân viên CSKH...' : 'Nhập câu hỏi của bạn...';
+      // Ẩn nút "Liên hệ CSKH 24/7" khi đã ở trong chế độ CSKH để chống bấm spam liên tục
+      const liveChip = suggestEl.querySelector('[data-cb-question="__LIVE_CSKH__"]');
+      if (liveChip) liveChip.style.display = isLiveCSKH ? 'none' : 'inline-block';
     }
 
     function activateLiveCSKH() {
+      if (isLiveCSKH) {
+        inputEl.focus();
+        return;
+      }
       isLiveCSKH = true;
       try { localStorage.setItem(LIVE_MODE_KEY, '1'); } catch (e) {}
       updateModeUI();
       const guestName = localStorage.getItem(GUEST_NAME_KEY) || 'Khách Web (CSKH 24/7)';
-      sendToReceptionistLiveChat(guestName, '👋 [Yêu cầu kết nối] Khách hàng trên Website vừa bấm kết nối cần Nhân viên CSKH 24/7 hỗ trợ!');
+      sendToReceptionistLiveChat(guestName, '👋 [Yêu cầu kết nối] Khách hàng trên Website vừa bấm kết nối cần Nhân viên CSKH 24/7 hỗ trợ!', true);
       history.push({
         sender: 'bot',
         html: `👩‍💼 <b>Đã kết nối kênh CSKH Trực Tuyến 24/7!</b><br>` +
@@ -449,13 +482,21 @@
     }
 
     function sendUserMessage(text) {
-      const clean = String(text || '').trim();
+      const clean = String(text || '').trim().slice(0, 500);
       if (!clean) return;
 
       if (clean === '__LIVE_CSKH__') {
         activateLiveCSKH();
         return;
       }
+
+      // Chặn spam gõ liên tục (< 1.5 giây hoặc lặp lại y hệt câu vừa gửi trong 5 giây)
+      const now = Date.now();
+      if (now - lastMsgSentTs < 1500 || (clean === lastMsgSentText && now - lastMsgSentTs < 5000)) {
+        return;
+      }
+      lastMsgSentTs = now;
+      lastMsgSentText = clean;
 
       if (isMinimized) {
         isMinimized = false;
