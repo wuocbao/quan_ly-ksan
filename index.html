@@ -1098,11 +1098,10 @@ try {
           const cur = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
           const d = doc.data();
           if (Array.isArray(d.rooms)) cur.rooms = d.rooms;
-          if (Array.isArray(d.users) && d.users.length) cur.users = d.users;
+          // Không lưu danh sách tài khoản/mật khẩu nội bộ (d.users) xuống localStorage ở trang khách hàng
+          if (cur.users) delete cur.users;
           if (Array.isArray(d.menu)) cur.menu = d.menu;
           if (d.settings) cur.settings = d.settings;
-          if (Array.isArray(d.ca)) cur.ca = d.ca;
-          if (Array.isArray(d.dt)) cur.dt = d.dt;
           localStorage.setItem('ks_web_v1', JSON.stringify(cur));
           updateLiveRoomBadges();
         } catch (err) {}
