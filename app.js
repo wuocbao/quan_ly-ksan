@@ -11,9 +11,10 @@ let S = null;
 let cur = null;
 let tab = 'ph'; // ph, od, bk, ch, mn, qr, ca, dt, lc, nv, st
 const F = { tt: '', loai: '', tang: '', q: '', sx: 'ma' };
-const R = { m: 'day', v: new Date().toLocaleDateString('en-CA') };
+const R = { m: 'all', v: '' };
 
 let DB = null;
+let stateSynced = false;
 let ORD = [];
 let CHAT = [];
 let ALR = [];
@@ -104,7 +105,42 @@ const DEFAULT_SETTINGS = {
 };
 
 /* --- Quản lý dữ liệu LocalStorage & Firebase --- */
+function mergeInvoices(...lists) {
+  const map = new Map();
+  lists.forEach(arr => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(inv => {
+      if (!inv || !inv.code) return;
+      const prev = map.get(inv.code);
+      if (!prev || (inv.t || 0) >= (prev.t || 0)) {
+        map.set(inv.code, inv);
+      }
+    });
+  });
+  return Array.from(map.values()).sort((a, b) => (b.t || 0) - (a.t || 0));
+}
+
+function mergeShifts(...lists) {
+  const map = new Map();
+  lists.forEach(arr => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(c => {
+      if (!c || !c.u || !c.vao) return;
+      const key = `${c.u}_${c.vao}`;
+      const prev = map.get(key);
+      if (!prev || (c.ra && !prev.ra) || (c.ra || 0) > (prev.ra || 0)) {
+        map.set(key, c);
+      }
+    });
+  });
+  return Array.from(map.values());
+}
+
 function load() {
+  const prevDt = S && Array.isArray(S.dt) ? S.dt : [];
+  const prevCa = S && Array.isArray(S.ca) ? S.ca : [];
+  const prevUsers = S && Array.isArray(S.users) ? S.users : [];
+
   try {
     S = JSON.parse(localStorage.getItem(K));
   } catch (e) {
@@ -137,14 +173,21 @@ function load() {
     }
   }
 
+  if (!Array.isArray(S.ca)) S.ca = [];
+  if (!Array.isArray(S.dt)) S.dt = [];
+  S.ca = mergeShifts(prevCa, S.ca);
+
   // Bổ sung các mảng nếu bản cũ chưa có & băm mật khẩu một chiều (không lưu plaintext)
   if (!S.users || !Array.isArray(S.users) || !S.users.length) {
-    S.users = [
+    S.users = prevUsers.length ? prevUsers.map(sanitizeUserObj).filter(Boolean) : [
       sanitizeUserObj({ u: 'admin', p: 'admin123', r: 'QL', n: 'Quản lý' }),
       sanitizeUserObj({ u: 'nhanvien1', p: '123456', r: 'NV', n: 'Nhân viên 1' })
     ];
   } else {
-    S.users = S.users.map(sanitizeUserObj).filter(Boolean);
+    const uMap = new Map();
+    prevUsers.forEach(u => { const su = sanitizeUserObj(u); if (su) uMap.set(su.u, su); });
+    S.users.forEach(u => { const su = sanitizeUserObj(u); if (su) uMap.set(su.u, su); });
+    S.users = Array.from(uMap.values());
     if (!S.users.some(x => x.u === 'admin')) {
       S.users.unshift(sanitizeUserObj({ u: 'admin', p: 'admin123', r: 'QL', n: 'Quản lý' }));
     }
@@ -159,6 +202,17 @@ function load() {
   }
   S.settings = sanitizeSettings(S.settings);
   if (!S.seen) S.seen = {};
+
+  // Hợp nhất dữ liệu hóa đơn doanh thu từ key riêng ks_invoices để không bao giờ bị mất khi chuyển trang/đăng nhập lại
+  try {
+    const localInv = JSON.parse(localStorage.getItem('ks_invoices') || '[]');
+    S.dt = mergeInvoices(prevDt, S.dt, localInv);
+    if (S.dt.length) {
+      localStorage.setItem('ks_invoices', JSON.stringify(S.dt));
+    }
+  } catch (e) {
+    S.dt = mergeInvoices(prevDt, S.dt);
+  }
 
   try {
     const u = sessionStorage.getItem('ks_cur');
@@ -185,24 +239,58 @@ function load() {
   } catch (e) {}
 }
 
-const save = () => {
+const pushSystemState = () => {
+  if (!DB || !S) return;
   try {
-    localStorage.setItem(K, JSON.stringify(S));
-  } catch (e) {
-    console.error('Lỗi lưu localStorage', e);
+    DB.collection('system').doc('state').set({
+      rooms: S.rooms || [],
+      users: S.users || [],
+      menu: S.menu || [],
+      settings: S.settings || DEFAULT_SETTINGS,
+      ca: S.ca || [],
+      dt: S.dt || [],
+      updatedAt: Date.now()
+    }, { merge: true }).catch(e => console.warn('Sync state warning:', e));
+  } catch (e) {}
+};
+
+const save = () => {
+  if (S) {
+    S.dt = mergeInvoices(S.dt);
+    try {
+      localStorage.setItem(K, JSON.stringify(S));
+      localStorage.setItem('ks_invoices', JSON.stringify(S.dt));
+    } catch (e) {
+      console.error('Lỗi lưu localStorage', e);
+    }
   }
   if (DB && S) {
-    try {
-      DB.collection('system').doc('state').set({
-        rooms: S.rooms || [],
-        users: S.users || [],
-        menu: S.menu || [],
-        settings: S.settings || DEFAULT_SETTINGS,
-        ca: S.ca || [],
-        dt: S.dt || [],
-        updatedAt: Date.now()
-      }, { merge: true }).catch(e => console.warn('Sync state warning:', e));
-    } catch (e) {}
+    if (!stateSynced) {
+      DB.collection('system').doc('state').get().then(doc => {
+        if (doc.exists && doc.data()) {
+          const d = doc.data();
+          if (Array.isArray(d.dt)) S.dt = mergeInvoices(S.dt, d.dt);
+          if (Array.isArray(d.ca)) S.ca = mergeShifts(S.ca, d.ca);
+          if (Array.isArray(d.users) && d.users.length) {
+            const map = new Map();
+            d.users.forEach(u => { const su = sanitizeUserObj(u); if (su) map.set(su.u, su); });
+            (S.users || []).forEach(u => { const su = sanitizeUserObj(u); if (su) map.set(su.u, su); });
+            S.users = Array.from(map.values());
+          }
+          try {
+            localStorage.setItem(K, JSON.stringify(S));
+            localStorage.setItem('ks_invoices', JSON.stringify(S.dt));
+          } catch (e) {}
+        }
+        stateSynced = true;
+        pushSystemState();
+      }).catch(() => {
+        stateSynced = true;
+        pushSystemState();
+      });
+    } else {
+      pushSystemState();
+    }
   }
 };
 
@@ -789,7 +877,10 @@ function checkOut(ma) {
         items: (k.items || []).concat(orderItems)
       };
 
-      S.dt.push(inv);
+      S.dt = mergeInvoices(S.dt, [inv]);
+      try {
+        localStorage.setItem('ks_invoices', JSON.stringify(S.dt));
+      } catch (e) {}
 
       // Đồng bộ sang Firebase nếu có
       if (DB) {
@@ -1256,6 +1347,12 @@ function restoreData(evt) {
           ALR = data.alerts;
           try { localStorage.setItem('ks_alerts', JSON.stringify(ALR)); } catch (err) {}
         }
+        try { localStorage.setItem('ks_invoices', JSON.stringify(S.dt || [])); } catch (err) {}
+        if (DB && Array.isArray(S.dt)) {
+          S.dt.forEach(inv => {
+            if (inv && inv.code) DB.collection('invoices').doc(inv.code).set(inv).catch(() => {});
+          });
+        }
         save();
         render();
         toast('Đã khôi phục toàn bộ dữ liệu thành công!');
@@ -1276,15 +1373,29 @@ function resetDataDemo() {
     '<p style="color:var(--bz)">⚠ Thao tác này sẽ đặt lại toàn bộ danh sách phòng, đơn đặt phòng, đơn gọi món, hóa đơn và tài khoản về trạng thái ban đầu!</p>',
     () => {
       localStorage.removeItem(K);
+      localStorage.removeItem('ks_invoices');
       localStorage.removeItem('ks_bookings');
       localStorage.removeItem('ks_orders');
       localStorage.removeItem('ks_chat');
       localStorage.removeItem('ks_alerts');
+      if (S) {
+        S.dt = [];
+        S.ca = [];
+      }
+      S = null;
       BK = [];
       ORD = [];
       CHAT = [];
       ALR = [];
+      if (DB) {
+        try {
+          ['invoices', 'bookings', 'orders', 'chat', 'alerts'].forEach(col => {
+            DB.collection(col).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
+          });
+        } catch (e) {}
+      }
       load();
+      stateSynced = true;
       save();
       render();
       toast('Đã đặt lại toàn bộ dữ liệu mẫu ban đầu!');
@@ -1489,7 +1600,51 @@ function roomsHTML() {
   `;
 }
 
+function setReportMode(m) {
+  R.m = m;
+  const today = new Date().toLocaleDateString('en-CA');
+  if (m === 'day') R.v = today;
+  else if (m === 'month') R.v = today.slice(0, 7);
+  else if (m === 'year') R.v = today.slice(0, 4);
+  else R.v = '';
+  render();
+}
+
+async function syncDoanhThuCloud() {
+  load();
+  if (!DB) {
+    render();
+    toast('✅ Đã làm mới doanh thu từ bộ nhớ trình duyệt!');
+    return;
+  }
+  try {
+    const [invSnap, stateDoc] = await Promise.all([
+      DB.collection('invoices').get().catch(() => null),
+      DB.collection('system').doc('state').get().catch(() => null)
+    ]);
+    const cloudInv = invSnap && invSnap.docs ? invSnap.docs.map(d => d.data()) : [];
+    const stateInv = stateDoc && stateDoc.exists && stateDoc.data() && Array.isArray(stateDoc.data().dt)
+      ? stateDoc.data().dt
+      : [];
+    S.dt = mergeInvoices(S.dt, cloudInv, stateInv);
+    const cloudCodes = new Set(cloudInv.map(x => x && x.code).filter(Boolean));
+    S.dt.forEach(inv => {
+      if (inv && inv.code && !cloudCodes.has(inv.code)) {
+        DB.collection('invoices').doc(inv.code).set(inv).catch(() => {});
+      }
+    });
+    stateSynced = true;
+    save();
+    render();
+    toast(`✅ Đã đồng bộ doanh thu thành công (${S.dt.length} hóa đơn)!`);
+  } catch (e) {
+    render();
+    toast('⚠ Không thể kết nối đám mây, đang hiển thị dữ liệu cục bộ.');
+  }
+}
+
 function doanhThuHTML() {
+  if (!Array.isArray(S.dt)) S.dt = [];
   const inp = R.m === 'day' ? 'type="date"' : R.m === 'month' ? 'type="month"' : 'type="number" min="2020" max="2035"';
   const L = S.dt.filter(d => {
     const s = new Date(d.t).toLocaleDateString('en-CA');
@@ -1519,7 +1674,7 @@ function doanhThuHTML() {
   return `
     <div class="fl">
       <label>Xem báo cáo theo
-        <select onchange="R.m=this.value;R.v='';render()">
+        <select onchange="setReportMode(this.value)">
           ${o('all', 'Toàn bộ thời gian')}
           ${o('day', 'Theo ngày cụ thể')}
           ${o('month', 'Theo tháng')}
@@ -1527,7 +1682,8 @@ function doanhThuHTML() {
         </select>
       </label>
       ${R.m === 'all' ? '' : `<label>Chọn thời gian<input ${inp} value="${R.v}" onchange="R.v=this.value;render()"></label>`}
-      <div style="margin-left:auto;display:flex;gap:8px">
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="bt" onclick="syncDoanhThuCloud()" title="Đồng bộ hóa đơn hai chiều với Firebase">🔄 Đồng bộ dữ liệu</button>
         <button class="bt pr" onclick="exportCSV()">📥 Xuất Excel (CSV)</button>
         <button class="bt" onclick="window.print()">🖨️ In báo cáo</button>
       </div>
@@ -1775,8 +1931,11 @@ function settingsTabHTML() {
         <label>Template ID<input id="st_ejs_template" placeholder="template_xxxxxxx" value="${esc(s.ejsTemplate || '')}"></label>
         <label>Public Key<input id="st_ejs_key" placeholder="xxxxxxxxxxxxxxx" value="${esc(s.ejsKey || '')}"></label>
       </div>
-      <p class="mut" style="font-size:12px;margin:0 0 10px">Trạng thái: ${emailConfigured() ? '<b style="color:var(--ok)">✅ Đã bật Gửi Email Tự Động (Auto 100%)</b>' : '<b style="color:var(--wn)">⚠ Chưa điền URL Apps Script hoặc EmailJS — khi duyệt đơn sẽ hiện bảng gửi nhanh qua Gmail Web</b>'}</p>
-      <button class="bt pr" onclick="luuCaiDat()">💾 Lưu Cài Đặt</button>
+      <p class="mut" style="font-size:12px;margin:0 0 10px">Trạng thái: ${s.gasMailUrl ? '<b style="color:var(--ok)">✅ Đã bật Auto 100% qua Google Apps Script</b>' : (s.ejsService && s.ejsTemplate && s.ejsKey) ? '<b style="color:var(--ok)">✅ Đã bật Auto 100% qua EmailJS</b>' : '<b style="color:var(--wn)">📨 Đang dùng FormSubmit (Cần bấm nút "Activate Form" 1 lần duy nhất trong hộp thư/Spam của qbao308.01@gmail.com)</b>'}</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="bt pr" onclick="luuCaiDat()">💾 Lưu Cài Đặt</button>
+        <button type="button" class="bt" onclick="testAndActivateEmail()">📨 Gửi Email Thử &amp; Kiểm Tra Kích Hoạt</button>
+      </div>
     </div>
 
     <div class="card" style="max-width:800px">
@@ -1993,9 +2152,14 @@ async function initDB() {
     CHAT = JSON.parse(localStorage.getItem('ks_chat') || '[]');
     ALR = JSON.parse(localStorage.getItem('ks_alerts') || '[]');
     BK = JSON.parse(localStorage.getItem('ks_bookings') || '[]');
+    const localInv = JSON.parse(localStorage.getItem('ks_invoices') || '[]');
+    if (S && Array.isArray(localInv) && localInv.length) {
+      S.dt = mergeInvoices(S.dt, localInv);
+    }
   } catch (e) {}
 
   if (!DB) {
+    stateSynced = true;
     render();
     return;
   }
@@ -2070,11 +2234,32 @@ async function initDB() {
     localStorage.setItem('ks_alerts', JSON.stringify(a));
   });
 
+  let invInit = false;
+  sub('invoices', a => {
+    if (!S) return;
+    const cloudCodes = new Set((a || []).map(x => x && x.code).filter(Boolean));
+    S.dt = mergeInvoices(S.dt, a);
+    // Đẩy bù các hóa đơn chỉ mới có ở local lên collection invoices của Firestore
+    if (!invInit) {
+      invInit = true;
+      S.dt.forEach(inv => {
+        if (inv && inv.code && !cloudCodes.has(inv.code)) {
+          DB.collection('invoices').doc(inv.code).set(inv).catch(() => {});
+        }
+      });
+    }
+    try {
+      localStorage.setItem('ks_invoices', JSON.stringify(S.dt));
+      localStorage.setItem(K, JSON.stringify(S));
+    } catch (e) {}
+  });
+
   // Đồng bộ thời gian thực trạng thái Phòng, Thực đơn, Cài đặt, Hóa đơn cho nhiều thiết bị truy cập cùng lúc
   try {
     DB.collection('system').doc('state').onSnapshot(doc => {
+      stateSynced = true;
       if (!doc.exists) {
-        if (cur) save();
+        if (cur || (S && S.dt && S.dt.length)) save();
         return;
       }
       const d = doc.data();
@@ -2107,12 +2292,27 @@ async function initDB() {
         });
       }
       if (d.settings) S.settings = sanitizeSettings(d.settings);
-      if (Array.isArray(d.ca)) S.ca = d.ca;
-      if (Array.isArray(d.dt)) S.dt = d.dt;
-      try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {}
+      if (Array.isArray(d.ca)) S.ca = mergeShifts(S.ca, d.ca);
+      if (Array.isArray(d.dt)) {
+        const beforeLen = (S.dt || []).length;
+        S.dt = mergeInvoices(S.dt, d.dt);
+        // Nếu máy local đang có nhiều hóa đơn hơn bản state trên mây -> đẩy bản hợp nhất lên lại mây
+        if (S.dt.length > d.dt.length && S.dt.length >= beforeLen) {
+          pushSystemState();
+        }
+      }
+      try {
+        localStorage.setItem('ks_invoices', JSON.stringify(S.dt || []));
+        localStorage.setItem(K, JSON.stringify(S));
+      } catch (e) {}
       refresh();
-    }, err => console.warn('System state snapshot warning:', err));
-  } catch (e) {}
+    }, err => {
+      stateSynced = true;
+      console.warn('System state snapshot warning:', err);
+    });
+  } catch (e) {
+    stateSynced = true;
+  }
 
   render();
 }
@@ -2210,7 +2410,7 @@ function bookingsHTML() {
           <div class="gi">
             📞 <b><a href="tel:${esc(b.sdt)}">${esc(b.sdt)}</a></b><br>
             ✉️ <b>${esc(b.email || 'Chưa có email')}</b><br>
-            ${b.emailStatus ? `<span class="mut">Email: ${b.emailStatus === 'sent' ? '<b style="color:var(--ok)">✅ Đã gửi xác nhận</b>' : b.emailStatus === 'failed' ? '<b style="color:var(--bz)">❌ Gửi thất bại — kiểm tra cấu hình EmailJS</b>' : b.emailStatus === 'sending' || b.emailStatus === 'pending' ? '⏳ Đang gửi xác nhận' : b.emailStatus === 'manual' ? '✉️ Đã mở ứng dụng mail (gửi thủ công)' : b.emailStatus === 'unavailable' ? 'Chưa bật dịch vụ gửi email' : 'Chưa có email'}</span><br>` : ''}
+            ${b.emailStatus ? `<span class="mut">Email: ${b.emailStatus === 'sent' ? '<b style="color:var(--ok)">✅ Đã gửi xác nhận</b>' : b.emailStatus === 'need_activate' ? '<b style="color:var(--wn)">⚠ Cần bấm Activate Form trong Gmail (hoặc bấm Gửi lại)</b>' : b.emailStatus === 'failed' ? '<b style="color:var(--bz)">❌ Gửi thất bại — kiểm tra cấu hình</b>' : b.emailStatus === 'sending' || b.emailStatus === 'pending' ? '⏳ Đang gửi xác nhận' : b.emailStatus === 'manual' ? '✉️ Đã mở bảng gửi Gmail Web' : 'Chưa gửi'}</span><br>` : ''}
             Loại phòng: <b>${esc(b.loai)}</b>${b.soPhong && b.soPhong > 1 ? ` (<b>${b.soPhong} phòng</b>)` : ''}<br>
             ${b.branch ? `Chi nhánh: <b>${esc(b.branch)}</b><br>` : ''}
             Nhận phòng: <b>${fmtD(b.ngay)}</b>${b.kieu === 'gio' && b.gioVao ? ' lúc ' + esc(b.gioVao) : ''} (${bkDur(b)})<br>
@@ -2228,7 +2428,7 @@ function bookingsHTML() {
               <button class="bt danger sm" onclick="xoaBooking('${escJs(b.id)}')">🗑️ Xóa</button>
             ` : `
               ${roomLabel ? `<span class="mut">Đã xếp: <b>${esc(roomLabel)}</b></span>` : ''}
-              ${b.st === 1 && b.email && b.emailStatus !== 'sent' ? `<button class="bt sm" onclick="guiLaiEmail('${escJs(b.id)}')">📧 Gửi lại email</button>` : ''}
+              ${b.st === 1 && b.emailStatus !== 'sent' ? `<button class="bt sm" onclick="guiLaiEmail('${escJs(b.id)}')">📧 Gửi lại email</button>` : ''}
               <button class="bt danger sm" onclick="xoaBooking('${escJs(b.id)}')">🗑️ Xóa đơn</button>
             `}
           </div>
@@ -2375,35 +2575,102 @@ function bookingEmailHTML(b) {
   `;
 }
 
-function openMailtoFallback(b) {
+function openMailtoFallback(b, reasonMsg) {
   const s = S.settings || DEFAULT_SETTINGS;
+  const targetTo = (b.email || s.ownerEmail || 'qbao308.01@gmail.com').trim();
   const subject = `[${s.hotelName || 'MY HOTEL'}] Xác nhận đặt phòng ${b.id}`;
   const body = bookingEmailText(b);
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(b.email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  const mailtoUrl = `mailto:${encodeURIComponent(b.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetTo)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mailtoUrl = `mailto:${encodeURIComponent(targetTo)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const isNeedActivate = reasonMsg && String(reasonMsg).toLowerCase().includes('activation');
 
   modal(
-    `📧 Xem trước & Gửi Email Xác Nhận — ${esc(b.ten)}`,
+    `📧 Gửi Email Xác Nhận Đặt Phòng — ${esc(b.ten)}`,
     `
+    ${isNeedActivate ? `
+      <div style="background:rgba(234,179,8,0.15);border:1px solid var(--wn);padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.55">
+        🔔 <b>Cần kích hoạt lần đầu trong Gmail của bạn:</b><br>
+        Hệ thống <b>FormSubmit</b> vừa gửi một email có tiêu đề <b>"Activate Form"</b> tới hộp thư <b>${esc(s.ownerEmail || 'qbao308.01@gmail.com')}</b> (hãy kiểm tra cả mục <b>Thư rác / Spam</b> hoặc <b>Quảng cáo</b>).<br>
+        👉 Bạn chỉ cần mở email đó và bấm nút <b>"Activate Form"</b> 1 lần duy nhất, từ đơn sau hệ thống sẽ tự động gửi ngầm 100%!<br>
+        <i>Hoặc nếu muốn tự động gửi từ chính Gmail của bạn tới mọi email khách hàng mà không cần qua FormSubmit, hãy bấm nút <b>"⚙️ Cài Google Apps Script (1 phút)"</b> bên dưới.</i>
+      </div>
+    ` : ''}
     <div style="background:color-mix(in srgb, var(--bd) 30%, transparent);padding:12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.6">
-      <div><b>Người nhận:</b> ${esc(b.email)}</div>
+      <div><b>Người nhận:</b> ${esc(targetTo)}</div>
       <div><b>Tiêu đề:</b> ${esc(subject)}</div>
-      <div><b>Trạng thái:</b> ${emailConfigured() ? '<span style="color:var(--ok)">Đã cấu hình EmailJS</span>' : '<span style="color:var(--wn)">Chưa nhập mã EmailJS (có thể gửi qua Gmail Web hoặc Sao chép bên dưới)</span>'}</div>
     </div>
-    <label>Nội dung email gửi khách
-      <textarea id="em_preview_box" rows="9" readonly style="font-size:13px;line-height:1.5;font-family:inherit">${esc(body)}</textarea>
+    <label>Nội dung email xác nhận gửi khách
+      <textarea id="em_preview_box" rows="8" readonly style="font-size:13px;line-height:1.5;font-family:inherit">${esc(body)}</textarea>
     </label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <a href="${gmailUrl}" target="_blank" rel="noopener" class="bt pr" onclick="setBookingEmailStatus('${b.id}','sent');toast('✅ Đã mở Gmail Web để gửi mail xác nhận')">✉️ Mở Gmail Web gửi ngay</a>
-      <a href="${mailtoUrl}" class="bt" onclick="setBookingEmailStatus('${b.id}','sent')">📨 Mở Ứng dụng Mail</a>
-      <button type="button" class="bt" onclick="navigator.clipboard.writeText(document.getElementById('em_preview_box').value);toast('📋 Đã sao chép nội dung email!')">📋 Sao chép nội dung</button>
-      <button type="button" class="bt sm" onclick="tab='st';document.getElementById('dlg').close();render()">⚙️ Cấu hình EmailJS tự động</button>
+      <a href="${gmailUrl}" target="_blank" rel="noopener" class="bt pr" onclick="setBookingEmailStatus('${escJs(b.id)}','sent');toast('✅ Đã mở Gmail Web để gửi mail xác nhận')">✉️ Mở Gmail Web gửi ngay (1 chạm)</a>
+      <a href="${mailtoUrl}" class="bt" onclick="setBookingEmailStatus('${escJs(b.id)}','sent')">📨 Mở Ứng dụng Mail</a>
+      <button type="button" class="bt" onclick="navigator.clipboard.writeText(document.getElementById('em_preview_box').value);toast('📋 Đã sao chép nội dung email!')">📋 Sao chép</button>
+      <button type="button" class="bt sm" onclick="dlg.close();huongDanGAS()">⚙️ Cài Google Apps Script (Auto 100%)</button>
     </div>
     `,
     null,
     null,
     'Đóng'
   );
+}
+
+function testAndActivateEmail() {
+  const s = S.settings || DEFAULT_SETTINGS;
+  const ownerMail = (val('st_owner_email') || s.ownerEmail || 'qbao308.01@gmail.com').trim();
+  const gasUrl = (val('st_gas_url') || s.gasMailUrl || '').trim();
+  if (gasUrl && gasUrl.startsWith('https://script.google.com/')) {
+    toast('⏳ Đang gửi email thử nghiệm qua Google Apps Script...');
+    fetch(gasUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        to: ownerMail,
+        subject: '[MY HOTEL] Kiểm tra kết nối gửi Email tự động thành công!',
+        body: 'Xin chúc mừng! Hệ thống gửi email tự động của MY HOTEL qua Google Apps Script đã hoạt động 100%.'
+      })
+    }).then(() => {
+      toast(`✅ Đã gửi email test qua Google Apps Script tới ${ownerMail}!`);
+    }).catch(() => {
+      toast('❌ Lỗi kết nối Google Apps Script URL!');
+    });
+    return;
+  }
+
+  toast(`⏳ Đang kiểm tra kết nối FormSubmit tới ${ownerMail}...`);
+  fetch(`https://formsubmit.co/ajax/${encodeURIComponent(ownerMail)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({
+      _subject: '[MY HOTEL] Kích hoạt & Kiểm tra hệ thống gửi Email tự động',
+      _template: 'table',
+      'Trạng thái': '✅ Đã kết nối thành công hệ thống thông báo MY HOTEL RESORT',
+      'Email nhận': ownerMail,
+      'Thời gian': fmtT(Date.now())
+    })
+  }).then(r => r.json()).then(res => {
+    if (res && (res.success === true || res.success === 'true')) {
+      toast(`✅ Đã gửi email test thành công tới hộp thư ${ownerMail}!`);
+    } else {
+      modal(
+        '🔔 Cần bấm nút "Activate Form" trong Gmail của bạn',
+        `
+        <p style="line-height:1.6">Hệ thống <b>FormSubmit</b> báo: <b style="color:var(--wn)">${esc((res && res.message) || 'Cần kích hoạt email lần đầu')}</b></p>
+        <ol style="line-height:1.7;padding-left:20px">
+          <li>Mở hộp thư Gmail <b>${esc(ownerMail)}</b> (kiểm tra cả mục <b>Thư rác / Spam</b> và <b>Quảng cáo</b>).</li>
+          <li>Tìm email từ <b>FormSubmit</b> có tiêu đề <b>"Activate Form"</b> (dành cho tên miền <code>wuocbao.github.io</code>).</li>
+          <li>Bấm vào nút <b>"Activate Form"</b> trong email đó. Sau khi bấm xong, mọi đơn đặt phòng sẽ tự động gửi email về hộp thư của bạn!</li>
+        </ol>
+        `,
+        null,
+        null,
+        'Đã hiểu'
+      );
+    }
+  }).catch(err => {
+    toast('❌ Không thể kết nối dịch vụ FormSubmit: ' + err.message);
+  });
 }
 
 function sendBookingConfirmEmail(b) {
@@ -2461,7 +2728,7 @@ function sendBookingConfirmEmail(b) {
     return;
   }
 
-  // 3. Tự động gửi 100% không cần cấu hình qua FormSubmit AJAX về Email chủ khách sạn (và CC cho khách)
+  // 3. Tự động gửi qua FormSubmit AJAX về Email chủ khách sạn (và CC cho khách)
   const targetEndpoint = ownerMail || guestMail;
   if (!targetEndpoint) return;
 
@@ -2491,8 +2758,14 @@ function sendBookingConfirmEmail(b) {
       'Nội dung xác nhận': bookingEmailText(b)
     })
   }).then(r => r.json()).then(res => {
-    setBookingEmailStatus(b.id, 'sent');
-    toast(`📧 Đã tự động gửi email xác nhận về ${targetEndpoint}${guestMail && guestMail !== targetEndpoint ? ' (CC: ' + guestMail + ')' : ''}!`);
+    if (res && (res.success === true || res.success === 'true')) {
+      setBookingEmailStatus(b.id, 'sent');
+      toast(`📧 Đã tự động gửi email xác nhận về ${targetEndpoint}${guestMail && guestMail !== targetEndpoint ? ' (CC: ' + guestMail + ')' : ''}!`);
+    } else {
+      console.warn('FormSubmit requires activation or returned false:', res);
+      setBookingEmailStatus(b.id, 'need_activate');
+      openMailtoFallback(b, res && res.message);
+    }
   }).catch(err => {
     console.warn('Auto email fallback warning:', err);
     setBookingEmailStatus(b.id, 'manual');
@@ -2503,7 +2776,6 @@ function sendBookingConfirmEmail(b) {
 function guiLaiEmail(id) {
   const b = BK.find(x => x.id === id);
   if (!b) return;
-  if (!b.email) { toast('Đơn này không có email'); return; }
   setBookingEmailStatus(id, 'sending');
   sendBookingConfirmEmail(b);
 }
@@ -3445,6 +3717,15 @@ window.addEventListener('storage', e => {
   if (e.key === K || e.key === 'ks_web_v1') {
     load();
     refresh();
+  }
+  if (e.key === 'ks_invoices') {
+    try {
+      const nextInv = JSON.parse(e.newValue || '[]');
+      if (S) {
+        S.dt = mergeInvoices(S.dt, nextInv);
+        refresh();
+      }
+    } catch (err) {}
   }
   if (e.key === 'ks_bookings') {
     try {
