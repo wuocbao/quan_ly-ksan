@@ -22,7 +22,7 @@ let alrInit = false;
 let G = null;
 let C = null;
 let cart = {};
-const DEMO_MODE = new URLSearchParams(location.search).get('demo') === '1';
+const DEMO_MODE = false; // Đã tắt chế độ quét QR thử nghiệm (chỉ phòng đã Check-in thực tế mới mở được QR)
 
 let chatTimerInterval = null;
 let chatProgrammaticScroll = false;
@@ -64,13 +64,13 @@ const OUTDATED_MENU_IMGS = ['photo-1626804475297-41608ea09aeb', 'photo-160490817
 
 const DEFAULT_SETTINGS = {
   hotelName: 'MY HOTEL RESORT',
-  hotelAddress: '123 Đường Bờ Biển, Bãi Sau, TP. Vũng Tàu',
-  hotline: '0900 000 000',
-  email: 'qbao308.01@gmail.com',
+  hotelAddress: '451 Lê Văn Việt, P. Tăng Nhơn Phú A, TP. Thủ Đức, TP. Hồ Chí Minh',
+  hotline: '0901 888 900',
+  email: 'cskh@myhotel.vn',
   ownerEmail: 'qbao308.01@gmail.com',
   bankName: 'MBBANK',
-  bankAccount: '0900000000',
-  bankOwner: 'MY HOTEL'
+  bankAccount: '0901888900',
+  bankOwner: 'MY HOTEL RESORT'
 };
 
 /* --- Quản lý dữ liệu LocalStorage & Firebase --- */
@@ -108,6 +108,14 @@ function load() {
   }
 
   // Bổ sung các mảng nếu bản cũ chưa có
+  if (!S.users || !Array.isArray(S.users) || !S.users.length) {
+    S.users = [
+      { u: 'admin', p: 'admin123', r: 'QL', n: 'Quản lý' },
+      { u: 'nhanvien1', p: '123456', r: 'NV', n: 'Nhân viên 1' }
+    ];
+  } else if (!S.users.some(x => x.u === 'admin')) {
+    S.users.unshift({ u: 'admin', p: 'admin123', r: 'QL', n: 'Quản lý' });
+  }
   if (!S.menu || !S.menu.length) S.menu = DEFAULT_MENU;
   else {
     S.menu.forEach(m => {
@@ -153,6 +161,7 @@ const save = () => {
     try {
       DB.collection('system').doc('state').set({
         rooms: S.rooms || [],
+        users: S.users || [],
         menu: S.menu || [],
         settings: S.settings || DEFAULT_SETTINGS,
         ca: S.ca || [],
@@ -318,7 +327,8 @@ function checkInNhanh(ma) {
   if (!guard()) return;
   const r = room(ma);
   if (r.tt === 1) {
-    // Khách đã đặt trước
+    // Khách đã đặt trước -> Dọn sạch toàn bộ đơn hàng / chat cũ của phòng trước khi khách mới nhận phòng
+    resetRoomDataOnCheckout(ma);
     r.tt = 2; // Đang ở
     r.k.checkinTime = Date.now();
     save();
@@ -352,6 +362,8 @@ function checkInNhanh(ma) {
           toast('Vui lòng nhập tên và số điện thoại');
           return false;
         }
+        // Dọn sạch dữ liệu cũ của phòng trước khi khách mới vào ở
+        resetRoomDataOnCheckout(ma);
         r.k = {
           ten,
           sdt,
@@ -516,31 +528,48 @@ function doiTrangThaiDon(ma, st) {
 }
 
 function resetRoomDataOnCheckout(ma) {
+  const target = Number(ma);
+  const idsToDelete = ORD.filter(o => Number(o.room) === target).map(o => o.id);
+
   // 1. Xóa toàn bộ đơn gọi món của phòng này
-  ORD = ORD.filter(o => Number(o.room) !== Number(ma));
+  ORD = ORD.filter(o => Number(o.room) !== target);
   try { localStorage.setItem('ks_orders', JSON.stringify(ORD)); } catch (e) {}
 
   // 2. Xóa toàn bộ đoạn chat của phòng này
-  deleteRoomChat(ma, false);
+  deleteRoomChat(target, false);
 
   // 3. Xóa các cảnh báo khẩn cấp của phòng này
-  ALR = ALR.filter(a => Number(a.room) !== Number(ma));
+  const alrIds = ALR.filter(a => Number(a.room) === target).map(a => a.id);
+  ALR = ALR.filter(a => Number(a.room) !== target);
   try { localStorage.setItem('ks_alerts', JSON.stringify(ALR)); } catch (e) {}
 
-  // 4. Đồng bộ xóa trên Firestore nếu có kết nối
+  // 4. Tự động xóa luôn đơn đặt phòng trực tuyến (BK) đã xếp vào phòng này khi khách Check-out
+  const bkIds = BK.filter(b => Number(b.assignedRoom) === target).map(b => b.id);
+  if (bkIds.length) {
+    BK = BK.filter(b => Number(b.assignedRoom) !== target);
+    try { localStorage.setItem('ks_bookings', JSON.stringify(BK)); } catch (e) {}
+  }
+
+  // 5. Đồng bộ xóa trên Firestore (xóa theo cả doc.id trực tiếp và query room cả kiểu Number lẫn String)
   if (DB) {
     try {
-      DB.collection('orders').where('room', '==', Number(ma)).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
-      DB.collection('chat').where('room', '==', Number(ma)).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
-      DB.collection('alerts').where('room', '==', Number(ma)).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
+      idsToDelete.forEach(id => { if (id) DB.collection('orders').doc(String(id)).delete().catch(() => {}); });
+      alrIds.forEach(id => { if (id) DB.collection('alerts').doc(String(id)).delete().catch(() => {}); });
+      bkIds.forEach(id => { if (id) DB.collection('bookings').doc(String(id)).delete().catch(() => {}); });
+      DB.collection('orders').where('room', '==', target).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
+      DB.collection('orders').where('room', '==', String(target)).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
+      DB.collection('chat').where('room', '==', target).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
+      DB.collection('chat').where('room', '==', String(target)).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
+      DB.collection('alerts').where('room', '==', target).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
+      DB.collection('bookings').where('assignedRoom', '==', target).get().then(s => s.forEach(d => d.ref.delete())).catch(() => {});
     } catch (e) {
       console.warn('Lỗi xóa Firestore phòng ' + ma, e);
     }
   }
 
   // 5. Reset giỏ hàng và trạng thái đã đọc
-  if (Number(G) === Number(ma)) cart = {};
-  if (Number(C) === Number(ma)) C = null;
+  if (Number(G) === target) cart = {};
+  if (Number(C) === target) C = null;
   if (S.seen && S.seen[ma]) delete S.seen[ma];
 }
 
@@ -883,7 +912,14 @@ function xoaNV(u) {
     `<p>Bạn có chắc chắn muốn xóa tài khoản <b>${esc(u)}</b>?</p>`,
     () => {
       S.users = S.users.filter(x => x.u !== u);
-      save();
+      try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {}
+      if (DB) {
+        try {
+          DB.collection('system').doc('state').update({ users: S.users, updatedAt: Date.now() }).catch(() => save());
+        } catch (e) {}
+      } else {
+        save();
+      }
       render();
       toast('Đã xóa tài khoản ' + u);
     },
@@ -1635,7 +1671,17 @@ const BASE = location.href.split('#')[0];
 const ST = ['Chờ xác nhận', 'Đang chuẩn bị', 'Đã phục vụ', 'Đã hủy'];
 const SC = ['s1', 's3', 's0', 's2'];
 
-const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const newId = p => {
+  try {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const arr = new Uint8Array(5);
+      window.crypto.getRandomValues(arr);
+      const hex = Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+      return p + Date.now().toString(36).slice(-4) + hex;
+    }
+  } catch (e) {}
+  return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+};
 const unread = r => CHAT.some(m => m.room === r && m.from === 'khach' && m.t > ((S.seen || {})[r] || 0));
 const unreadN = () => [...new Set(CHAT.map(m => m.room))].filter(unread).length;
 
@@ -1645,9 +1691,49 @@ function seen(r) {
   save();
 }
 
+let G_TOKEN = '';
+function getRoomQrToken(r) {
+  if (!r) return '';
+  if (r.k && r.k.sdt) {
+    const digits = String(r.k.sdt).replace(/\D/g, '');
+    if (digits.length >= 4) return digits.slice(-4);
+  }
+  return 'mh' + (r.ma * 73 + 19).toString(36);
+}
+
+function isGuestRoomVerified(r) {
+  if (!r || r.tt !== 2) return false;
+  if (cur) return true; // Nhân viên/Quản lý đang đăng nhập trên cùng trình duyệt
+  const expected = getRoomQrToken(r);
+  if (G_TOKEN && G_TOKEN === expected) {
+    try { sessionStorage.setItem('ks_qr_auth_' + r.ma, expected); } catch (e) {}
+    return true;
+  }
+  try {
+    if (sessionStorage.getItem('ks_qr_auth_' + r.ma) === expected) return true;
+  } catch (e) {}
+  return false;
+}
+
+function verifyGuestRoomPin(ma) {
+  const r = room(ma);
+  if (!r) return;
+  const pin = val('qr_pin_inp').replace(/\D/g, '');
+  const expected = getRoomQrToken(r);
+  if (pin && (pin === expected || (r.k && String(r.k.sdt || '').replace(/\D/g, '').slice(-4) === pin))) {
+    G_TOKEN = expected;
+    try { sessionStorage.setItem('ks_qr_auth_' + r.ma, expected); } catch (e) {}
+    toast('✅ Xác thực phòng thành công!');
+    render();
+  } else {
+    toast('❌ 4 số cuối SĐT đăng ký phòng không khớp!');
+  }
+}
+
 function readHash() {
-  const m = /^#phong-(\d+)$/.exec(location.hash);
+  const m = /^#phong-(\d+)(?:-([a-zA-Z0-9]+))?$/.exec(location.hash);
   G = m && room(+m[1]) ? +m[1] : null;
+  G_TOKEN = m && m[2] ? m[2] : '';
 }
 
 function refresh() {
@@ -1763,6 +1849,19 @@ async function initDB() {
       const d = doc.data();
       if (!d) return;
       if (Array.isArray(d.rooms) && d.rooms.length) S.rooms = d.rooms;
+      if (Array.isArray(d.users) && d.users.length) {
+        // Hợp nhất danh sách tài khoản từ Firestore và LocalStorage để không bao giờ bị mất nhân viên vừa tạo
+        const map = new Map();
+        (S.users || []).forEach(u => { if (u && u.u) map.set(u.u, u); });
+        d.users.forEach(u => { if (u && u.u) map.set(u.u, u); });
+        S.users = Array.from(map.values());
+        if (!S.users.some(x => x.u === 'admin')) {
+          S.users.unshift({ u: 'admin', p: 'admin123', r: 'QL', n: 'Quản lý' });
+        }
+      } else if (S.users && S.users.length) {
+        // Nếu trên Firestore chưa có trường users -> đẩy danh sách hiện tại lên
+        save();
+      }
       if (Array.isArray(d.menu) && d.menu.length) {
         S.menu = d.menu;
         S.menu.forEach(m => {
@@ -1807,13 +1906,43 @@ function put(col, o) {
 }
 
 /* --- Xử lý Đặt Phòng Online từ Khách Hàng --- */
+function xoaBooking(id) {
+  BK = BK.filter(x => x.id !== id);
+  try { localStorage.setItem('ks_bookings', JSON.stringify(BK)); } catch (e) {}
+  if (DB && id) {
+    try { DB.collection('bookings').doc(String(id)).delete().catch(() => {}); } catch (e) {}
+  }
+  toast('🗑️ Đã xóa đơn đặt phòng');
+  render();
+}
+
+function xoaHetBookingDaXuLy() {
+  const doneList = BK.filter(b => b.st === 1 || b.st === 2);
+  if (!doneList.length) {
+    toast('Không có đơn đã xử lý nào để xóa');
+    return;
+  }
+  const doneIds = doneList.map(b => b.id);
+  BK = BK.filter(b => !b.st);
+  try { localStorage.setItem('ks_bookings', JSON.stringify(BK)); } catch (e) {}
+  if (DB) {
+    doneIds.forEach(id => {
+      if (id) DB.collection('bookings').doc(String(id)).delete().catch(() => {});
+    });
+  }
+  toast(`🗑️ Đã dọn sạch ${doneIds.length} đơn đặt phòng cũ!`);
+  render();
+}
+
 function bookingsHTML() {
   const L = BK.slice().sort((a, b) => (a.st || 0) - (b.st || 0) || (b.t || 0) - (a.t || 0));
   if (!L.length) return '<p class="mut" style="text-align:center;padding:30px">Chưa có yêu cầu đặt phòng trực tuyến nào từ khách hàng.</p>';
+  const hasDone = L.some(b => b.st === 1 || b.st === 2);
 
   return `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
       <h3 style="margin:0">Danh sách yêu cầu đặt phòng trực tuyến (${L.length})</h3>
+      ${hasDone ? `<button class="bt danger sm" onclick="xoaHetBookingDaXuLy()">🗑️ Dọn sạch các đơn đã xếp phòng / đã hủy</button>` : ''}
     </div>
     <div class="grid">
       ${L.map(b => `
@@ -1828,9 +1957,11 @@ function bookingsHTML() {
             📞 <b><a href="tel:${esc(b.sdt)}">${esc(b.sdt)}</a></b><br>
             ✉️ <b>${esc(b.email || 'Chưa có email')}</b><br>
             ${b.emailStatus ? `<span class="mut">Email: ${b.emailStatus === 'sent' ? '<b style="color:var(--ok)">✅ Đã gửi xác nhận</b>' : b.emailStatus === 'failed' ? '<b style="color:var(--bz)">❌ Gửi thất bại — kiểm tra cấu hình EmailJS</b>' : b.emailStatus === 'sending' || b.emailStatus === 'pending' ? '⏳ Đang gửi xác nhận' : b.emailStatus === 'manual' ? '✉️ Đã mở ứng dụng mail (gửi thủ công)' : b.emailStatus === 'unavailable' ? 'Chưa bật dịch vụ gửi email' : 'Chưa có email'}</span><br>` : ''}
-            Loại phòng: <b>${esc(b.loai)}</b><br>
+            Loại phòng: <b>${esc(b.loai)}</b>${b.soPhong && b.soPhong > 1 ? ` (<b>${b.soPhong} phòng</b>)` : ''}<br>
+            ${b.branch ? `Chi nhánh: <b>${esc(b.branch)}</b><br>` : ''}
             Nhận phòng: <b>${fmtD(b.ngay)}</b>${b.kieu === 'gio' && b.gioVao ? ' lúc ' + esc(b.gioVao) : ''} (${bkDur(b)})<br>
             ${b.khach ? `Khách: ${esc(b.khach)}<br>` : ''}
+            ${b.payMode ? `Thanh toán: <b>${b.payMode === 'deposit_30' ? '💳 Cọc trước 30% qua VietQR' : '🏨 Thanh toán tại quầy khi Check-in'}</b><br>` : ''}
             ${b.note ? `📝 Ghi chú: <i>${esc(b.note)}</i><br>` : ''}
             <span class="mut">Gửi lúc: ${fmtT(b.t)}</span>
           </div>
@@ -1838,8 +1969,12 @@ function bookingsHTML() {
             ${!b.st ? `
               <button class="bt pr sm" onclick="xepPhongTuBooking('${b.id}')">Xếp phòng ngay</button>
               <button class="bt sm" onclick="doiBK('${b.id}', 1)">Đã liên hệ</button>
-              <button class="bt danger sm" onclick="doiBK('${b.id}', 2)">Hủy</button>
-            ` : `${b.assignedRoom ? `<span class="mut">Đã xếp vào <b>Phòng ${b.assignedRoom}</b></span>` : ''}${b.st === 1 && b.email && b.emailStatus !== 'sent' ? ` <button class="bt sm" onclick="guiLaiEmail('${b.id}')">📧 Gửi lại email</button>` : ''}`}
+              <button class="bt danger sm" onclick="xoaBooking('${b.id}')">🗑️ Xóa</button>
+            ` : `
+              ${b.assignedRoom ? `<span class="mut">Đã xếp vào <b>Phòng ${b.assignedRoom}</b></span>` : ''}
+              ${b.st === 1 && b.email && b.emailStatus !== 'sent' ? `<button class="bt sm" onclick="guiLaiEmail('${b.id}')">📧 Gửi lại email</button>` : ''}
+              <button class="bt danger sm" onclick="xoaBooking('${b.id}')">🗑️ Xóa đơn</button>
+            `}
           </div>
         </div>
       `).join('')}
@@ -2244,8 +2379,11 @@ function ordersHTML() {
 /* --- Xử lý Tin Nhắn Chat --- */
 function msgsHTML(r) {
   const me = G ? 'khach' : 'nv';
-  const L = CHAT.filter(m => m.room === r).sort((a, b) => a.t - b.t);
-  if (!L.length) return '<span class="mut" style="text-align:center;display:block;padding:20px">Chưa có tin nhắn nào. Gửi lời chào để bắt đầu hội thoại!</span>';
+  const rawList = CHAT.filter(m => Number(m.room) === Number(r)).sort((a, b) => a.t - b.t);
+  if (!rawList.length) return '<span class="mut" style="text-align:center;display:block;padding:20px">Chưa có tin nhắn nào. Gửi lời chào để bắt đầu hội thoại!</span>';
+
+  // Tự động gộp/lọc bỏ các tin nhắn spam trùng lặp liên tiếp
+  const L = rawList.filter((m, idx) => idx === 0 || m.text !== rawList[idx - 1].text || m.from !== rawList[idx - 1].from);
 
   return L.map(m => `
     <div class="bub ${m.from === me ? 'me' : ''}">
@@ -2353,10 +2491,59 @@ function deleteRoomChat(roomNum, showMsg = false) {
   }
 }
 
-// Dọn dẹp ngầm các cuộc hội thoại của phòng đã trả (không còn ở) hoặc đã quá 1 phút không tương tác
+// Dọn dẹp ngầm các cuộc hội thoại & đơn gọi món cũ của phòng đã trả (không còn ở) hoặc chat đã quá 1 phút không tương tác
 function purgeExpiredAndCheckedOutChats() {
-  const roomsInChat = [...new Set(CHAT.map(m => m.room))];
   let purged = false;
+
+  // A. Tự động xóa các đơn gọi món (ORD) của những phòng không còn ở trạng thái Đang ở (tt !== 2) hoặc đơn cũ từ lượt khách trước (o.t < checkinTime)
+  if (!DEMO_MODE && S && Array.isArray(S.rooms) && ORD.length) {
+    const staleOrders = ORD.filter(o => {
+      const rm = room(o.room);
+      if (!rm || rm.tt !== 2) return true;
+      if (rm.k && rm.k.checkinTime && o.t && o.t < rm.k.checkinTime) return true;
+      return false;
+    });
+    if (staleOrders.length) {
+      const staleIds = new Set(staleOrders.map(o => o.id));
+      ORD = ORD.filter(o => !staleIds.has(o.id));
+      try { localStorage.setItem('ks_orders', JSON.stringify(ORD)); } catch (e) {}
+      if (DB) {
+        staleOrders.forEach(o => {
+          if (o.id) DB.collection('orders').doc(String(o.id)).delete().catch(() => {});
+        });
+      }
+      purged = true;
+    }
+  }
+
+  // B. Tự động xóa các đơn đặt phòng trực tuyến (BK) đã xếp vào phòng mà phòng đó hiện đã trả / trống (tt === 0 hoặc tt === 3)
+  if (!DEMO_MODE && S && Array.isArray(S.rooms) && BK.length) {
+    const staleBks = BK.filter(b => {
+      if (b.st === 2) return true; // Đơn đã hủy -> xóa luôn
+      if (b.st === 1 && b.assignedRoom) {
+        const rm = room(b.assignedRoom);
+        // Nếu phòng đã được trả (tt === 0: Trống hoặc tt === 3: Đang dọn) -> xóa đơn đặt phòng cũ này
+        if (!rm || rm.tt === 0 || rm.tt === 3) return true;
+      }
+      // Nếu đơn đã duyệt (st === 1) mà không gắn phòng và đã qua hơn 24 giờ -> tự dọn
+      if (b.st === 1 && !b.assignedRoom && b.t && (Date.now() - b.t > 86400000)) return true;
+      return false;
+    });
+    if (staleBks.length) {
+      const staleBkIds = new Set(staleBks.map(b => b.id));
+      BK = BK.filter(b => !staleBkIds.has(b.id));
+      try { localStorage.setItem('ks_bookings', JSON.stringify(BK)); } catch (e) {}
+      if (DB) {
+        staleBks.forEach(b => {
+          if (b.id) DB.collection('bookings').doc(String(b.id)).delete().catch(() => {});
+        });
+      }
+      purged = true;
+    }
+  }
+
+  // C. Dọn dẹp hội thoại (CHAT)
+  const roomsInChat = [...new Set(CHAT.map(m => m.room))];
   roomsInChat.forEach(rNum => {
     const rm = room(rNum);
     // 1. Nếu là phòng khách sạn (rNum > 0) mà phòng đó không còn ở trạng thái Đang ở (tt !== 2) và không ở chế độ Demo -> xóa ngay
@@ -2443,8 +2630,14 @@ function chatBox(roomNum, who) {
 }
 
 function guiChat(who, roomNum) {
-  const text = val('ci');
+  const text = val('ci').slice(0, 500);
   if (!text) return;
+  const now = Date.now();
+  if (who === 'khach' && now - lastGuestChatTs < 1500) {
+    toast('⏳ Bạn đang gửi tin nhắn quá nhanh, vui lòng chậm lại!');
+    return;
+  }
+  if (who === 'khach') lastGuestChatTs = now;
   onChatUserActive();
   put('chat', {
     id: newId('c'),
@@ -2452,7 +2645,7 @@ function guiChat(who, roomNum) {
     from: who,
     name: who === 'nv' ? (cur ? cur.n : 'Lễ tân') : `Khách P.${roomNum}`,
     text,
-    t: Date.now()
+    t: now
   });
   const el = document.getElementById('ci');
   if (el) el.value = '';
@@ -2503,15 +2696,19 @@ function qrHTML() {
       <button class="bt pr" onclick="window.print()">🖨️ In tất cả mã QR</button>
     </div>
     <div class="grid">
-      ${S.rooms.map(r => `
+      ${S.rooms.map(r => {
+        const tok = getRoomQrToken(r);
+        return `
         <div class="card" style="text-align:center">
           <b style="font-size:16px;color:var(--gold)">PHÒNG ${r.ma} (${r.loai})</b>
           <div style="background:#fff;padding:8px;border-radius:10px;margin:10px auto;max-width:180px">
-            ${qrSvg(BASE + '#phong-' + r.ma)}
+            ${qrSvg(BASE + '#phong-' + r.ma + '-' + tok)}
           </div>
-          <a href="#phong-${r.ma}" target="_blank" class="bt sm" style="width:100%">Mở thử trang khách</a>
+          <div class="mut" style="font-size:11.5px;margin-bottom:6px">Mã PIN xác thực: <b>${esc(tok)}</b></div>
+          <a href="#phong-${r.ma}-${tok}" target="_blank" class="bt sm" style="width:100%">Mở thử trang khách</a>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   `;
 }
@@ -2621,6 +2818,12 @@ function qty(id, d) {
 }
 
 function guiDon() {
+  const now = Date.now();
+  if (now - lastOrderTs < 10000) {
+    const wait = Math.ceil((10000 - (now - lastOrderTs)) / 1000);
+    toast(`⏳ Bạn vừa gửi đơn xong! Vui lòng đợi ${wait}s trước khi gửi đơn tiếp theo.`);
+    return;
+  }
   const activeItems = S.menu.filter(m => (cart[m.id] || 0) > 0).map(m => ({
     n: m.n,
     q: cart[m.id],
@@ -2632,6 +2835,7 @@ function guiDon() {
     return;
   }
 
+  lastOrderTs = now;
   const tot = activeItems.reduce((t, i) => t + i.q * i.p, 0);
 
   put('orders', {
@@ -2730,16 +2934,27 @@ function setGuestMenuCat(c) {
   render();
 }
 
+let lastQuickReqTs = 0;
+let lastOrderTs = 0;
+let lastGuestChatTs = 0;
+
 function quickRoomReq(label, msgText) {
+  const now = Date.now();
+  if (now - lastQuickReqTs < 15000) {
+    const wait = Math.ceil((15000 - (now - lastQuickReqTs)) / 1000);
+    toast(`⏳ Vui lòng đợi ${wait} giây trước khi gửi yêu cầu tiếp theo!`);
+    return;
+  }
+  lastQuickReqTs = now;
   put('chat', {
     id: newId('c'),
     room: G,
     from: 'khach',
     name: `Khách P.${G}`,
     text: `🛎️ [Yêu cầu nhanh] ${msgText}`,
-    t: Date.now()
+    t: now
   });
-  chatActiveMap[G] = Date.now();
+  chatActiveMap[G] = now;
   toast(`✅ Đã gửi yêu cầu "${label}" tới Lễ tân!`);
   render();
 }
@@ -2812,6 +3027,29 @@ function guestHTML() {
   // Chỉ khi phòng đã Check-in (tt === 2: Đang ở) thì quét QR mới có hiệu lực
   if (!DEMO_MODE && (!currentRoom || currentRoom.tt !== 2)) {
     return guestInactiveQRHTML(currentRoom);
+  }
+
+  // Bảo mật chống đoán URL #phong-1..25: yêu cầu Token trong mã QR hoặc 4 số cuối SĐT khách đang lưu trú
+  if (!DEMO_MODE && !isGuestRoomVerified(currentRoom)) {
+    return `
+      <header>
+        <div class="hd">
+          ${BRAND}
+          <span class="sp"></span>
+          <span class="bd s0" style="font-size:13px;padding:4px 12px">Phòng ${G} (${currentRoom.loai})</span>
+          <button class="bt icon-btn sm" onclick="toggleTheme()" aria-label="Chuyển giao diện Sáng / Tối" title="Sáng / Tối">🌓</button>
+        </div>
+      </header>
+      <main style="max-width:460px;margin:36px auto;text-align:center">
+        <div class="card" style="padding:28px 22px;border-top:4px solid var(--gold)">
+          <div style="font-size:36px;margin-bottom:8px">🔐</div>
+          <h2 style="font-family:Georgia,serif;font-size:20px;margin:0 0 8px">Xác Thực Khách Lưu Trú Phòng ${G}</h2>
+          <p class="mut" style="font-size:13.5px;line-height:1.6;margin:0 0 16px">Để bảo vệ quyền riêng tư và tránh gọi món nhầm phòng, Quý khách vui lòng quét trực tiếp mã QR đặt tại bàn trong phòng hoặc nhập <b>4 số cuối SĐT</b> đã đăng ký khi Check-in.</p>
+          <input id="qr_pin_inp" type="tel" maxlength="6" placeholder="Nhập 4 số cuối SĐT (VD: 6789)" style="text-align:center;font-size:16px;font-weight:700;letter-spacing:2px;margin-bottom:12px" onkeydown="if(event.key==='Enter')verifyGuestRoomPin(${G})">
+          <button class="bt pr" style="width:100%;padding:11px" onclick="verifyGuestRoomPin(${G})">Xác Nhận Truy Cập Phòng ${G}</button>
+        </div>
+      </main>
+    `;
   }
 
   const tot = S.menu.reduce((t, m) => t + (cart[m.id] || 0) * m.p, 0);
@@ -2894,7 +3132,10 @@ function guestHTML() {
       </div>
 
       <h3 style="margin-top:22px">📋 Đơn đã gọi của phòng bạn</h3>
-      ${ordList(ORD.filter(o => o.room === G).sort((a, b) => b.t - a.t))}
+      ${ordList(ORD.filter(o =>
+        Number(o.room) === Number(G) &&
+        (!currentRoom || !currentRoom.k || !currentRoom.k.checkinTime || !o.t || o.t >= currentRoom.k.checkinTime)
+      ).sort((a, b) => b.t - a.t))}
 
       ${chatBox(G, 'khach')}
     </main>
@@ -2949,6 +3190,11 @@ window.addEventListener('storage', e => {
 });
 
 // Khởi chạy
+if (dlg) {
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg) dlg.close();
+  });
+}
 initTheme();
 load();
 readHash();
