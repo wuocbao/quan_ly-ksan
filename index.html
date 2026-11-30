@@ -3,9 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MY HOTEL – Nghỉ Dưỡng Sang Trọng & Đẳng Cấp</title>
+<title>MY HOTEL – Hệ Thống Khách Sạn &amp; Nghỉ Dưỡng Cao Cấp</title>
+<meta name="description" content="MY HOTEL &amp; RESORT – Hệ thống khách sạn và khu nghỉ dưỡng tiêu chuẩn 5 sao tại TP. Hồ Chí Minh, Nha Trang và Vũng Tàu. Đặt phòng trực tuyến theo đêm hoặc theo giờ, dịch vụ phòng QR thông minh 24/7.">
+<meta property="og:title" content="MY HOTEL – Hệ Thống Khách Sạn &amp; Nghỉ Dưỡng Cao Cấp">
+<meta property="og:description" content="Đặt phòng trực tuyến theo đêm hoặc theo giờ, ưu đãi giảm 15% từ 3 đêm, dịch vụ phòng QR 24/7 tại TP. Hồ Chí Minh, Nha Trang, Vũng Tàu.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="images/hero.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏨</text></svg>">
 <link rel="stylesheet" href="chatbot.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Hotel",
+  "name": "MY HOTEL & RESORT",
+  "description": "Hệ thống khách sạn và nghỉ dưỡng cao cấp tại TP. Hồ Chí Minh, Nha Trang và Vũng Tàu.",
+  "telephone": "+84-28-3896-6789",
+  "email": "qbao308.01@gmail.com",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "451 Lê Văn Việt, Phường Tăng Nhơn Phú A, TP. Thủ Đức",
+    "addressLocality": "TP. Hồ Chí Minh",
+    "addressCountry": "VN"
+  },
+  "priceRange": "300.000₫ - 600.000₫",
+  "starRating": { "@type": "Rating", "ratingValue": "5" }
+}
+</script>
 <style>
 :root {
   --navy: #0f2b48;
@@ -421,6 +444,8 @@ footer a:hover { color: var(--gold); }
   nav.open { display: flex; }
   .bar { flex-wrap: wrap; }
   .hdbtn { display: none; }
+  .mob-book-bar { display: flex !important; }
+  body { padding-bottom: 66px; }
 }
 @media(max-width: 560px) {
   .f2, .room-pick { grid-template-columns: 1fr; }
@@ -429,6 +454,17 @@ footer a:hover { color: var(--gold); }
   .hero { padding: 64px 16px 54px; }
   section { padding: 48px 16px; }
 }
+.mob-book-bar {
+  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  background: var(--card); border-top: 1px solid var(--bd); padding: 10px 16px;
+  align-items: center; justify-content: space-between; gap: 10px;
+  box-shadow: 0 -6px 20px rgba(0,0,0,0.12);
+}
+.lang-btn {
+  background: transparent; border: 1px solid var(--bd); color: var(--header-tx);
+  border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.lang-btn:hover { border-color: var(--gold); color: var(--gold); }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 </style>
 </head>
@@ -444,39 +480,41 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
       </div>
     </a>
 
-    <button id="mb" aria-label="Menu" onclick="toggleMenu()">☰</button>
+    <button id="mb" aria-label="Mở menu điều hướng" aria-expanded="false" onclick="toggleMenu()">☰</button>
 
-    <nav id="nv">
-      <a href="#home">Trang chủ</a>
-      <a href="#danhmuc">Danh mục</a>
-      <a href="#uudai">Ưu đãi</a>
-      <a href="#phong">Phòng &amp; Suite</a>
-      <a href="#dichvu">Dịch vụ</a>
-      <a href="#hoadon">Tra cứu hóa đơn</a>
-      <a href="#chinhanh">Chi nhánh</a>
-      <a href="#lienhe">Liên hệ</a>
+    <nav id="nv" onclick="if(event.target.tagName==='A')closeMenu()">
+      <a href="#home" data-i18n="nav_home">Trang chủ</a>
+      <a href="#danhmuc" data-i18n="nav_exp">Trải nghiệm</a>
+      <a href="#uudai" data-i18n="nav_promo">Ưu đãi</a>
+      <a href="#phong" data-i18n="nav_rooms">Phòng &amp; Suite</a>
+      <a href="#dichvu" data-i18n="nav_serv">Dịch vụ</a>
+      <a href="#danhgia" data-i18n="nav_rev">Đánh giá</a>
+      <a href="#hoadon" data-i18n="nav_lookup">Tra cứu</a>
+      <a href="#chinhanh" data-i18n="nav_branch">Chi nhánh</a>
+      <a href="#chinhsach" data-i18n="nav_policy">Chính sách</a>
+      <a href="#lienhe" data-i18n="nav_contact">Liên hệ</a>
     </nav>
 
-    <button class="btn theme-toggle" onclick="toggleTheme()" title="Đổi chế độ Sáng/Tối">🌓</button>
-    <button class="btn hdbtn" onclick="openBook()">📅 Đặt phòng</button>
+    <button class="lang-btn" id="lang_btn" onclick="toggleLang()" aria-label="Chuyển đổi ngôn ngữ Tiếng Việt / English" title="Switch Language VI/EN">🌐 EN</button>
+    <button class="btn theme-toggle" onclick="toggleTheme()" aria-label="Đổi chế độ giao diện Sáng hoặc Tối" title="Đổi chế độ Sáng/Tối">🌓</button>
+    <button class="btn hdbtn" onclick="openBook()" data-i18n="btn_book_top">📅 Đặt phòng</button>
   </div>
 </header>
 
 <!-- Hero Section -->
 <div class="hero" id="home">
   <div class="in">
-    <h1>Kỳ Nghỉ Trọn Vẹn Bên Bờ Biển</h1>
-    <p>Trải nghiệm không gian nghỉ dưỡng sang trọng, ẩm thực phong phú và dịch vụ tận tâm 24/7 tại MY HOTEL Resort.</p>
+    <h1 data-i18n="hero_title">Không Gian Nghỉ Dưỡng &amp; Lưu Trú Đẳng Cấp</h1>
+    <p data-i18n="hero_sub">Hệ thống khách sạn đô thị tại TP. Hồ Chí Minh (Trụ sở Lê Văn Việt) cùng khu nghỉ dưỡng biển tại Nha Trang &amp; Vũng Tàu với dịch vụ phòng thông minh 24/7.</p>
     <div>
-      <button class="btn" onclick="openBook()">Đặt phòng ngay</button>
-      <a class="btn ghost" href="#phong">Khám phá các phòng</a>
-      <button class="btn ghost" onclick="openQRDemo()">📱 Thử QR phòng</button>
+      <button class="btn" onclick="openBook()" data-i18n="btn_book_now">Đặt phòng ngay</button>
+      <a class="btn ghost" href="#phong" data-i18n="btn_explore">Khám phá các phòng</a>
     </div>
     <div class="stats">
-      <span>🛏️ 25 phòng nghỉ cao cấp</span>
-      <span>🕒 Lễ tân phục vụ 24/7</span>
-      <span>📱 Gọi món &amp; Chat qua QR</span>
-      <span>🌊 Tầm nhìn hướng biển</span>
+      <span>🛏️ 25 phòng tiêu chuẩn 5 sao</span>
+      <span>🕒 Lễ tân &amp; CSKH 24/7</span>
+      <span>📱 Dịch vụ phòng qua mã QR</span>
+      <span>📍 TP. Hồ Chí Minh · Nha Trang · Vũng Tàu</span>
     </div>
   </div>
 </div>
@@ -521,10 +559,10 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
       <p>Giảm ngay 15% tổng hóa đơn tiền phòng khi quý khách đặt kỳ nghỉ từ 3 đêm liên tiếp.</p>
     </div>
     <div class="c">
-      <div class="im"><span>🥐</span><img src="https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=700&q=80" alt="Buffet sáng miễn phí" loading="lazy"></div>
-      <span class="tag">MIỄN PHÍ</span>
-      <h3>Buffet Sáng Cao Cấp</h3>
-      <p>Tặng vé buffet sáng ẩm thực Á - Âu tại nhà hàng tầng 1 khi quý khách đặt phòng VIP Suite.</p>
+      <div class="im"><span>🥐</span><img src="https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=700&q=80" alt="Đón sân bay &amp; Trà chiều" loading="lazy"></div>
+      <span class="tag">ĐẶC QUYỀN VIP</span>
+      <h3>Đưa Đón Sân Bay &amp; Trà Chiều</h3>
+      <p>Miễn phí Set Trà Chiều thượng hạng mỗi ngày và hỗ trợ xe đưa đón sân bay khi đặt hạng phòng VIP Executive Suite từ 2 đêm.</p>
     </div>
     <div class="c">
       <div class="im"><span>🍹</span><img src="images/ud-qr.jpg" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80'" alt="Đặt món qua QR" loading="lazy"></div>
@@ -537,17 +575,17 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 
 <!-- Phòng & Suite -->
 <section id="phong" class="alt"><div class="in">
-  <h2>Phòng &amp; Suite</h2>
-  <p class="sub">Lựa chọn không gian nghỉ ngơi lý tưởng theo ngày hoặc theo giờ</p>
+  <h2 data-i18n="rooms_title">Phòng &amp; Suite</h2>
+  <p class="sub">Lựa chọn không gian nghỉ ngơi lý tưởng theo đêm hoặc theo giờ (Giá niêm yết đã bao gồm 8% VAT &amp; 5% phí phục vụ)</p>
   <div class="g" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr))">
     <!-- Phòng Thường -->
     <div class="c room">
-      <div class="im"><span>🛏️</span><img src="https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=80" onerror="this.src='images/phong-thuong.jpg'" alt="Phòng Thường" loading="lazy"></div>
-      <span class="tag" id="avail_std" style="background:rgba(22,163,74,0.14);color:var(--ok)">🟢 Còn 15 phòng trống</span>
+      <div class="im"><span>🛏️</span><img src="https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=80" onerror="this.src='images/phong-thuong.jpg'" alt="Phòng Standard Deluxe" loading="lazy"></div>
+      <span class="tag" id="avail_std" style="background:rgba(22,163,74,0.14);color:var(--ok)">🟢 Đang kiểm tra phòng trống...</span>
       <h3>Phòng Standard Deluxe</h3>
-      <p>15 phòng · Diện tích 28m² · Giường King hoặc Twin · Wifi tốc độ cao · Smart TV 50"</p>
-      <div class="price">300.000 ₫ <small>/ ngày</small></div>
-      <p style="color:var(--mut);font-size:14px">hoặc 60.000 ₫ / giờ</p>
+      <p>Tổng 15 phòng (P.01 – P.15) · 28m² · Tiêu chuẩn 2 người lớn (tối đa 3–4 khách, phụ thu giường phụ 100.000 ₫/người/đêm) · Smart TV 50"</p>
+      <div class="price">300.000 ₫ <small>/ đêm</small></div>
+      <p style="color:var(--mut);font-size:14px">hoặc 60.000 ₫ / giờ · Đã gồm thuế VAT &amp; phí dịch vụ</p>
       <div style="display:flex;gap:8px;justify-content:center;margin-top:16px">
         <button class="btn outline-dark" onclick="viewRoomDetail('Thường')">Xem chi tiết</button>
         <button class="btn" onclick="openBook('Thường')">Đặt phòng ngay</button>
@@ -556,15 +594,15 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 
     <!-- Phòng VIP Suite -->
     <div class="c room vip">
-      <div class="im"><span>👑</span><img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80" onerror="this.src='images/phong-vip.jpg'" alt="Phòng VIP" loading="lazy"></div>
+      <div class="im"><span>👑</span><img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80" onerror="this.src='images/phong-vip.jpg'" alt="Phòng VIP Executive Suite" loading="lazy"></div>
       <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
-        <span class="tag" style="background:#d4a343;color:#1b1405">Cao Cấp Hướng Biển</span>
-        <span class="tag" id="avail_vip" style="background:rgba(22,163,74,0.14);color:var(--ok)">🟢 Còn 10 phòng trống</span>
+        <span class="tag" style="background:#d4a343;color:#1b1405">Hạng Sang &amp; Ban Công</span>
+        <span class="tag" id="avail_vip" style="background:rgba(22,163,74,0.14);color:var(--ok)">🟢 Đang kiểm tra phòng trống...</span>
       </div>
       <h3>Phòng VIP Executive Suite</h3>
-      <p>10 phòng · Diện tích 55m² · Tầm nhìn hướng biển · Ban công riêng · Bồn tắm nằm cao cấp · Bữa sáng miễn phí</p>
-      <div class="price">600.000 ₫ <small>/ ngày</small></div>
-      <p style="color:var(--mut);font-size:14px">hoặc 120.000 ₫ / giờ</p>
+      <p>Tổng 10 phòng (P.16 – P.25) · 55m² · Ban công hướng biển (CN Nha Trang &amp; Vũng Tàu) / hướng toàn cảnh thành phố (CN TP. Hồ Chí Minh) · Bồn tắm nằm · Đã gồm Buffet sáng</p>
+      <div class="price">600.000 ₫ <small>/ đêm</small></div>
+      <p style="color:var(--mut);font-size:14px">hoặc 120.000 ₫ / giờ · Đã gồm thuế VAT &amp; phí dịch vụ</p>
       <div style="display:flex;gap:8px;justify-content:center;margin-top:16px">
         <button class="btn outline-dark" onclick="viewRoomDetail('VIP')">Xem chi tiết</button>
         <button class="btn" onclick="openBook('VIP')">Đặt phòng ngay</button>
@@ -578,12 +616,12 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
   <h2>Dịch Vụ Tiện Ích</h2>
   <p class="sub">Đem lại trải nghiệm thuận tiện và thoải mái nhất cho kỳ nghỉ của bạn</p>
   <div class="g">
-    <div class="c" style="cursor:pointer" onclick="openQRDemo()" title="Bấm để thử gọi món qua QR">
+    <div class="c">
       <div class="im"><span>📱</span><img src="images/dv-qr.jpg" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=700&q=80'" alt="Gọi món QR" loading="lazy"></div>
       <h3>Gọi Món Qua Mã QR</h3>
       <p>Quét mã QR dán trong phòng bằng điện thoại để xem menu và gọi đồ ăn nước uống ngay.</p>
     </div>
-    <div class="c" style="cursor:pointer" onclick="openQRDemo()" title="Bấm để chat trực tiếp với lễ tân">
+    <div class="c">
       <div class="im"><span>💬</span><img src="images/dv-chat.jpg" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=700&q=80'" alt="Chat lễ tân" loading="lazy"></div>
       <h3>Live Chat Với Lễ Tân</h3>
       <p>Cần hỗ trợ, xin thêm khăn hoặc tư vấn du lịch? Nhắn tin trực tiếp với lễ tân bất kỳ lúc nào.</p>
@@ -601,12 +639,36 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
   </div>
 </div></section>
 
-<!-- Tra cứu đơn đặt phòng & hóa đơn -->
+<!-- Đánh giá khách hàng & Thư viện không gian -->
+<section id="danhgia"><div class="in">
+  <h2 data-i18n="rev_title">Đánh Giá Từ Khách Lưu Trú</h2>
+  <p class="sub">Hơn 1.200+ lượt khách hài lòng với chất lượng phòng nghỉ và dịch vụ QR 24/7 tại MY HOTEL</p>
+  <div class="g">
+    <div class="c" style="text-align:left">
+      <div style="color:var(--gold);font-size:18px;margin-bottom:6px">★★★★★ <small style="color:var(--mut);font-size:13px">5.0 / 5</small></div>
+      <p style="font-style:italic;color:var(--tx)">"Phòng VIP rất rộng và sạch sẽ, quét mã QR tại giường gọi phở bò và cà phê sữa đá chỉ 12 phút là nhân viên mang lên tận nơi. Khi trả phòng hóa đơn tự cộng sẵn rất minh bạch."</p>
+      <div style="margin-top:12px;font-size:13.5px"><b>Anh Minh Quân</b> · <span class="mut">Lưu trú tại CN TP. Hồ Chí Minh</span></div>
+    </div>
+    <div class="c" style="text-align:left">
+      <div style="color:var(--gold);font-size:18px;margin-bottom:6px">★★★★★ <small style="color:var(--mut);font-size:13px">5.0 / 5</small></div>
+      <p style="font-style:italic;color:var(--tx)">"Gia đình mình đặt 3 đêm được giảm ngay 15%. Lễ tân trực 24/7 hỗ trợ cực kỳ nhiệt tình qua khung chat trực tuyến, đặt phòng xong có email xác nhận gửi về ngay."</p>
+      <div style="margin-top:12px;font-size:13.5px"><b>Chị Thanh Thảo</b> · <span class="mut">Lưu trú tại CN Nha Trang</span></div>
+    </div>
+    <div class="c" style="text-align:left">
+      <div style="color:var(--gold);font-size:18px;margin-bottom:6px">★★★★★ <small style="color:var(--mut);font-size:13px">4.9 / 5</small></div>
+      <p style="font-style:italic;color:var(--tx)">"Vị trí thuận tiện, có cả hình thức thuê theo giờ lẫn theo đêm rất linh hoạt cho chuyến công tác. Thủ tục nhận phòng nhanh gọn, có thanh toán VietQR tiện lợi."</p>
+      <div style="margin-top:12px;font-size:13.5px"><b>Anh Hoàng Nam</b> · <span class="mut">Lưu trú tại CN Vũng Tàu</span></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- Tra cứu đơn đặt phòng & hóa đơn (Bảo mật) -->
 <section id="hoadon" class="alt"><div class="in">
-  <h2>Tra Cứu Đặt Phòng &amp; Hóa Đơn Trực Tuyến</h2>
-  <p class="sub">Nhập <b>Mã hóa đơn</b> (HD...), <b>Mã đặt phòng</b> (bk_...) hoặc <b>Số điện thoại</b> của bạn để kiểm tra trạng thái</p>
-  <div class="lk">
-    <input id="hc" placeholder="Nhập Mã hóa đơn (HD...), Mã đặt phòng (bk_...) hoặc SĐT..." onkeydown="if(event.key==='Enter')tra()">
+  <h2 data-i18n="lookup_title">Tra Cứu Đặt Phòng &amp; Hóa Đơn Trực Tuyến</h2>
+  <p class="sub">Để bảo mật thông tin cá nhân, vui lòng nhập <b>Mã hóa đơn</b> (<code>HD...</code>) hoặc <b>Mã đặt phòng</b> (<code>bk_...</code>). Nếu tra cứu bằng <b>Số điện thoại</b>, vui lòng nhập kèm mã hoặc 4 số cuối được xác thực.</p>
+  <div class="lk" style="max-width:640px">
+    <input id="hc" placeholder="Nhập Mã đặt phòng (bk_...), Mã HĐ (HD...) hoặc SĐT..." onkeydown="if(event.key==='Enter')tra()">
+    <input id="hc_pin" placeholder="4 số cuối SĐT (khi tra mã)" style="max-width:190px" maxlength="10" onkeydown="if(event.key==='Enter')tra()">
     <button class="btn" onclick="tra()">Tra cứu</button>
   </div>
   <div id="rs"></div>
@@ -614,46 +676,79 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 
 <!-- Chi nhánh -->
 <section id="chinhanh"><div class="in">
-  <h2>Hệ Thống Chi Nhánh</h2>
-  <p class="sub">MY HOTEL có mặt tại các thành phố du lịch biển hàng đầu Việt Nam</p>
+  <h2 data-i18n="branch_title">Hệ Thống Chi Nhánh</h2>
+  <p class="sub">MY HOTEL sở hữu trụ sở chính tại TP. Hồ Chí Minh và 2 chi nhánh nghỉ dưỡng biển tại Nha Trang &amp; Vũng Tàu</p>
   <div class="g">
     <div class="c">
-      <div class="im"><span>🌊</span><img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80" onerror="this.src='images/chinhanh-1.jpg'" alt="Vũng Tàu" loading="lazy"></div>
-      <h3>Chi Nhánh T.p Hồ Chí Minh (Trụ sở)</h3>
-      <p>451 Lê Văn Việt P Tăng Nhơn Phú <br>📞 Hotline: 0900 000 001</p>
+      <div class="im"><span>🏢</span><img src="images/chinhanh-levanviet.jpg" onerror="this.src='images/chinhanh-1.jpg'" alt="Chi Nhánh TP. Hồ Chí Minh - 451 Lê Văn Việt" loading="lazy"></div>
+      <h3>Chi Nhánh TP. Hồ Chí Minh (Trụ sở)</h3>
+      <p>451 Lê Văn Việt, Phường Tăng Nhơn Phú A, TP. Thủ Đức, TP. Hồ Chí Minh<br>📞 Điện thoại: (028) 3896 6789 · 0901 888 901</p>
+      <div style="margin-top:12px">
+        <a class="btn outline-dark" style="padding:7px 14px;font-size:13px" href="https://www.google.com/maps/search/?api=1&amp;query=451+Le+Van+Viet+Thu+Duc+TP+HCM" target="_blank" rel="noopener">🗺️ Xem bản đồ chỉ đường</a>
+      </div>
     </div>
     <div class="c">
-      <div class="im"><span>🏖️</span><img src="https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80" onerror="this.src='images/chinhanh-2.jpg'" alt="Nha Trang" loading="lazy"></div>
-      <h3>Chi Nhánh Nha Trang</h3>
-      <p>45 Đường Trần Phú, Lộc Thọ, TP. Nha Trang<br>📞 Hotline: 0900 000 002</p>
+      <div class="im"><span>🏖️</span><img src="https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=800&q=80" onerror="this.src='images/chinhanh-2.jpg'" alt="Chi Nhánh Nha Trang - 45 Trần Phú" loading="lazy"></div>
+      <h3>Chi Nhánh Biển Nha Trang</h3>
+      <p>45 Đường Trần Phú, Phường Lộc Thọ, TP. Nha Trang, Khánh Hòa<br>📞 Điện thoại: (0258) 352 6789 · 0901 888 902</p>
+      <div style="margin-top:12px">
+        <a class="btn outline-dark" style="padding:7px 14px;font-size:13px" href="https://www.google.com/maps/search/?api=1&amp;query=45+Tran+Phu+Nha+Trang" target="_blank" rel="noopener">🗺️ Xem bản đồ chỉ đường</a>
+      </div>
     </div>
     <div class="c">
-      <div class="im"><span>🌆</span><img src="https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80" onerror="this.src='images/chinhanh-3.jpg'" alt="TP. HCM" loading="lazy"></div>
-      <h3>Chi Nhánh TP. Hồ Chí Minh</h3>
-      <p>78 Đường Lê Lai, Bến Thành, Quận 1, TP. HCM<br>📞 Hotline: 0900 000 003</p>
+      <div class="im"><span>🌊</span><img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80" onerror="this.src='images/chinhanh-3.jpg'" alt="Chi Nhánh Vũng Tàu - 123 Thùy Vân" loading="lazy"></div>
+      <h3>Chi Nhánh Biển Vũng Tàu</h3>
+      <p>123 Đường Thùy Vân, Bãi Sau, TP. Vũng Tàu, Bà Rịa – Vũng Tàu<br>📞 Điện thoại: (0254) 385 6789 · 0901 888 903</p>
+      <div style="margin-top:12px">
+        <a class="btn outline-dark" style="padding:7px 14px;font-size:13px" href="https://www.google.com/maps/search/?api=1&amp;query=123+Thuy+Van+Vung+Tau" target="_blank" rel="noopener">🗺️ Xem bản đồ chỉ đường</a>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- Chính sách & Quy định Khách sạn -->
+<section id="chinhsach" class="alt"><div class="in">
+  <h2 data-i18n="policy_title">Chính Sách &amp; Quy Định Lưu Trú</h2>
+  <p class="sub">Thông tin minh bạch về giờ nhận/trả phòng, hoàn hủy, phụ thu và bảo mật thông tin khách hàng</p>
+  <div class="g" style="text-align:left">
+    <div class="c" style="text-align:left">
+      <h3>🕒 Nhận Phòng &amp; Trả Phòng</h3>
+      <p>• <b>Thuê theo ngày/đêm:</b> Nhận phòng từ <b>14:00</b>, trả phòng trước <b>12:00 trưa</b>. Nhận sớm hoặc trả muộn phụ thu 50.000 ₫/giờ.<br>• <b>Thuê theo giờ:</b> Linh hoạt 24/7 theo đúng số giờ đăng ký. Quá giờ tính theo đơn giá giờ niêm yết (60.000 ₫/giờ phòng Thường, 120.000 ₫/giờ phòng VIP).</p>
+    </div>
+    <div class="c" style="text-align:left">
+      <h3>🔄 Chính Sách Hủy, Đổi &amp; Đặt Cọc</h3>
+      <p>• <b>Miễn phí hủy hoặc đổi ngày:</b> Khi thông báo cho lễ tân trước giờ nhận phòng ít nhất <b>24 giờ</b>.<br>• <b>Đặt cọc &amp; Thanh toán:</b> Hỗ trợ giữ phòng không cần cọc cho đơn từ 1–2 phòng, hoặc chuyển khoản đặt cọc qua mã <b>VietQR</b> chính thức của khách sạn.</p>
+    </div>
+    <div class="c" style="text-align:left">
+      <h3>👨‍👩‍👧 Trẻ Em, Giường Phụ &amp; Nội Quy</h3>
+      <p>• <b>Trẻ em:</b> Miễn phí tối đa 1 trẻ em dưới 6 tuổi ngủ chung giường bố mẹ. Từ khách thứ 3 trở lên ở phòng Standard phụ thu giường phụ <b>100.000 ₫/người/đêm</b>.<br>• <b>Nội quy:</b> Không hút thuốc trong phòng kín (có khu vực ban công riêng); vui lòng liên hệ trước nếu mang theo thú cưng.</p>
+    </div>
+    <div class="c" style="text-align:left">
+      <h3>🔒 Chính Sách Bảo Mật Dữ Liệu</h3>
+      <p>• Họ tên, Số điện thoại và Email của Quý khách chỉ được sử dụng duy nhất cho mục đích xác nhận đặt phòng, gửi hóa đơn và chăm sóc khách hàng tại MY HOTEL.<br>• Cam kết không chia sẻ dữ liệu cho bên thứ ba; thông tin tra cứu trực tuyến luôn được ẩn bảo mật một phần.</p>
     </div>
   </div>
 </div></section>
 
 <!-- Liên hệ & Phản hồi -->
-<section id="lienhe" class="alt"><div class="in">
-  <h2>Liên Hệ &amp; Hỗ Trợ</h2>
-  <p class="sub">Chúng tôi luôn sẵn sàng lắng nghe và giải đáp mọi yêu cầu của quý khách</p>
+<section id="lienhe"><div class="in">
+  <h2 data-i18n="contact_title">Liên Hệ &amp; Hỗ Trợ 24/7</h2>
+  <p class="sub">Đội ngũ lễ tân và chăm sóc khách hàng luôn trực tuyến 24/7 qua Điện thoại, Email, Zalo và Live Chat</p>
   <div class="g" style="margin-bottom:30px">
     <div class="c">
       <div class="ic">📞</div>
-      <h3>Tổng Đài Hỗ Trợ</h3>
-      <p><b>0900 000 000</b> (Miễn phí 24/7)</p>
+      <h3>Tổng Đài &amp; Zalo 24/7</h3>
+      <p><b>(028) 3896 6789 · 0901 888 900</b><br><small>Hỗ trợ gọi điện &amp; nhắn Zalo trực tiếp</small></p>
     </div>
     <div class="c">
       <div class="ic">✉️</div>
-      <h3>Email Liên Hệ</h3>
-      <p>qbao308.01@gmail.com</p>
+      <h3>Email Chăm Sóc Khách Hàng</h3>
+      <p><b>cskh@myhotel.vn</b><br><small>Hệ thống tiếp nhận: qbao308.01@gmail.com</small></p>
     </div>
     <div class="c">
       <div class="ic">🕒</div>
       <h3>Giờ Nhận / Trả Phòng</h3>
-      <p>Check-in: 14:00 · Check-out: 12:00</p>
+      <p>Check-in: 14:00 · Check-out: 12:00<br><small>Thuê theo giờ phục vụ linh hoạt 24/7</small></p>
     </div>
   </div>
 
@@ -684,39 +779,58 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
       <p><a href="#lienhe">Liên hệ &amp; Hỗ trợ</a></p>
     </div>
     <div>
-      <h4>Trải nghiệm khách</h4>
-      <p><a href="javascript:void(0)" onclick="openQRDemo()">📱 Mô phỏng quét QR phòng</a></p>
+      <h4>Trải nghiệm &amp; Hỗ trợ</h4>
       <p><a href="javascript:void(0)" onclick="openBook()">📅 Đặt phòng trực tuyến</a></p>
-      <p>Check-in linh hoạt theo giờ và ngày</p>
+      <p><a href="#chinhsach">📜 Chính sách &amp; Bảo mật</a></p>
+      <p><a href="https://zalo.me/0901888900" target="_blank" rel="noopener">💬 Chat Zalo Lễ tân</a> · <a href="https://m.me/" target="_blank" rel="noopener">Messenger</a></p>
     </div>
   </div>
   <div class="bot-bar">
-    © 2026 MY HOTEL. Toàn bộ quyền được bảo lưu.
+    © 2026 MY HOTEL &amp; RESORT. Toàn bộ quyền được bảo lưu. · Trụ sở: 451 Lê Văn Việt, Phường Tăng Nhơn Phú A, TP. Thủ Đức, TP. Hồ Chí Minh.
   </div>
 </footer>
+
+<!-- Thanh Đặt phòng cố định dưới đáy màn hình Điện thoại -->
+<div class="mob-book-bar" aria-label="Thanh đặt phòng nhanh trên điện thoại">
+  <div>
+    <b style="font-size:14px;color:var(--tx)">Từ 300.000 ₫/đêm · 60.000 ₫/giờ</b><br>
+    <small style="color:var(--ok);font-size:12px">🎁 Giảm 15% từ 3 đêm · Hỗ trợ 24/7</small>
+  </div>
+  <button class="btn" style="padding:10px 18px;font-size:14px" onclick="openBook()">📅 Đặt phòng ngay</button>
+</div>
 
 <!-- Modal Đặt Phòng Trực Tuyến -->
 <dialog id="dlg">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
     <h3 style="margin:0;font-family:Georgia,serif;color:var(--gold);font-size:22px">📅 Đặt Phòng Trực Tuyến</h3>
-    <button onclick="dlg.close()" style="background:none;border:0;font-size:22px;cursor:pointer;color:var(--mut)">✕</button>
+    <button onclick="dlg.close()" aria-label="Đóng hộp thoại đặt phòng" style="background:none;border:0;font-size:22px;cursor:pointer;color:var(--mut)">✕</button>
   </div>
-  <p class="sub" style="text-align:left;margin:0 0 16px;font-size:14px">Vui lòng điền thông tin, lễ tân sẽ liên hệ xác nhận trong 5-10 phút.</p>
+  <p class="sub" style="text-align:left;margin:0 0 14px;font-size:13.5px">Vui lòng điền thông tin, lễ tân trực ca 24/7 sẽ gọi điện / nhắn Zalo xác nhận trong 5–10 phút và gửi Email xác nhận tự động.</p>
+
+  <label>Chi nhánh khách sạn muốn đặt
+    <select id="b_branch">
+      <option value="CN TP. Hồ Chí Minh (451 Lê Văn Việt)">🏢 CN TP. Hồ Chí Minh (Trụ sở - 451 Lê Văn Việt)</option>
+      <option value="CN Biển Nha Trang (45 Trần Phú)">🏖️ CN Biển Nha Trang (45 Trần Phú)</option>
+      <option value="CN Biển Vũng Tàu (123 Thùy Vân)">🌊 CN Biển Vũng Tàu (123 Thùy Vân)</option>
+    </select>
+  </label>
 
   <label>Họ và tên quý khách (*)<input id="bn" placeholder="Ví dụ: Nguyễn Văn A"></label>
-  <label>Số điện thoại liên hệ (*)<input id="bs" type="tel" placeholder="Ví dụ: 0912 345 678"></label>
-  <label>Email nhận xác nhận đặt phòng (*)<input id="be" type="email" placeholder="ten@email.com" autocomplete="email"></label>
+  <div class="f2">
+    <div><label>Số điện thoại / Zalo liên hệ (*)<input id="bs" type="tel" placeholder="Ví dụ: 0912 345 678"></label></div>
+    <div><label>Email nhận xác nhận (không bắt buộc)<input id="be" type="email" placeholder="ten@email.com" autocomplete="email"></label></div>
+  </div>
 
-  <label style="margin-bottom:6px">Loại phòng mong muốn</label>
+  <label style="margin-bottom:6px">Loại phòng mong muốn (Giá đã gồm VAT &amp; phí phục vụ)</label>
   <input type="hidden" id="bl" value="Thường">
   <div class="room-pick" id="room_pick">
     <button type="button" class="rp-opt active" data-v="Thường" onclick="pickRoom('Thường')">
       <img src="https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=function(){this.src='images/phong-thuong.jpg'};this.src='images/photo-1618773928121-c32242e63f39.jpg'" alt="Phòng Standard Deluxe">
-      <span class="rp-info"><b>🛏️ Standard Deluxe</b><small>28 m² · 2 người lớn</small><em id="rp_price_std">300.000 ₫/đêm · 60.000 ₫/giờ</em></span>
+      <span class="rp-info"><b>🛏️ Standard Deluxe</b><small>28 m² · 2 người lớn (tối đa 4)</small><em id="rp_price_std">300.000 ₫/đêm · 60.000 ₫/giờ</em></span>
     </button>
     <button type="button" class="rp-opt" data-v="VIP" onclick="pickRoom('VIP')">
       <img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=600&q=80" onerror="this.onerror=function(){this.src='images/phong-vip.jpg'};this.src='images/photo-1611892440504-42a792e24d32.jpg'" alt="Phòng VIP Executive Suite">
-      <span class="rp-info"><b>👑 VIP Executive Suite</b><small>55 m² · Hướng biển</small><em id="rp_price_vip">600.000 ₫/đêm · 120.000 ₫/giờ</em></span>
+      <span class="rp-info"><b>👑 VIP Executive Suite</b><small>55 m² · Ban công · Bữa sáng</small><em id="rp_price_vip">600.000 ₫/đêm · 120.000 ₫/giờ</em></span>
     </button>
   </div>
 
@@ -724,14 +838,31 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
     <div>
       <label>Hình thức thuê phòng
         <select id="b_kieu" onchange="calcBookTotal()">
-          <option value="ngay">🌙 Theo ngày / đêm</option>
-          <option value="gio">⏱️ Theo giờ</option>
+          <option value="ngay">🌙 Theo đêm (Check-in 14:00, trả 12:00)</option>
+          <option value="gio">⏱️ Theo giờ (Nhận phòng linh hoạt 24/7)</option>
         </select>
       </label>
     </div>
     <div>
-      <label><span id="bm_label">Số đêm lưu trú</span>
+      <label><span id="bm_label">Số đêm lưu trú (1 - 30)</span>
         <input id="bm" type="number" min="1" max="30" value="1" oninput="calcBookTotal()">
+      </label>
+    </div>
+  </div>
+
+  <div class="f2">
+    <div>
+      <label>Số lượng phòng muốn đặt
+        <input id="b_rooms_cnt" type="number" min="1" max="10" value="1" oninput="calcBookTotal()">
+      </label>
+    </div>
+    <div>
+      <label>Số lượng khách
+        <select id="bg" onchange="calcBookTotal()">
+          <option value="1-2 người">1 - 2 người lớn (Tiêu chuẩn)</option>
+          <option value="Gia đình (2 lớn + trẻ em)">Gia đình (2 lớn + 1 trẻ dưới 6 tuổi: Miễn phí)</option>
+          <option value="Nhóm 3-4 người">Nhóm 3 - 4 người (+100.000 ₫ phụ thu giường phụ/đêm)</option>
+        </select>
       </label>
     </div>
   </div>
@@ -743,44 +874,60 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
       </label>
     </div>
     <div>
-      <label>Số lượng khách
-        <select id="bg">
-          <option value="1-2 người">1 - 2 người lớn</option>
-          <option value="Gia đình (2 lớn + trẻ em)">Gia đình (2 lớn + trẻ)</option>
-          <option value="Nhóm 3-4 người">Nhóm 3 - 4 người</option>
+      <label>Phương thức thanh toán / giữ phòng
+        <select id="b_pay_mode" onchange="calcBookTotal()">
+          <option value="Thanh toán tại khách sạn">🏨 Giữ phòng &amp; Thanh toán khi nhận phòng</option>
+          <option value="Chuyển khoản cọc VietQR">📱 Đặt cọc trước 30% qua mã VietQR</option>
         </select>
       </label>
     </div>
   </div>
 
   <div id="b_time_wrap" style="display:none">
-    <label>Giờ nhận phòng dự kiến
-      <input id="b_gio_vao" type="time" value="14:00">
+    <label>Giờ nhận phòng dự kiến (Trả phòng sau đúng số giờ đã chọn; quá giờ phụ thu theo đơn giá giờ)
+      <input id="b_gio_vao" type="time" value="14:00" onchange="calcBookTotal()">
     </label>
   </div>
 
-  <div style="background:color-mix(in srgb, var(--bd) 30%, transparent);border-radius:10px;padding:12px;margin:12px 0;font-size:14px" id="b_calc">
+  <div style="background:color-mix(in srgb, var(--bd) 30%, transparent);border-radius:10px;padding:12px;margin:12px 0;font-size:13.5px;line-height:1.65" id="b_calc">
     <div style="display:flex;justify-content:space-between">
-      <span>Đơn giá phòng:</span>
+      <span>Đơn giá phòng (đã gồm VAT):</span>
       <b id="b_rate">300.000 ₫/đêm</b>
     </div>
-    <div style="display:flex;justify-content:space-between;margin-top:4px" id="b_discount_row">
-      <span>Ưu đãi áp dụng:</span>
-      <b style="color:var(--ok)" id="b_discount">Chưa áp dụng</b>
+    <div style="display:flex;justify-content:space-between">
+      <span>Số lượng &amp; Thời gian dự kiến:</span>
+      <b id="b_checkout_est">1 phòng × 1 đêm (Trả trước 12:00)</b>
+    </div>
+    <div style="display:flex;justify-content:space-between;display:none" id="b_extra_row">
+      <span>Phụ thu thêm khách / giường phụ:</span>
+      <b id="b_extra_fee">0 ₫</b>
+    </div>
+    <div style="display:flex;justify-content:space-between" id="b_discount_row">
+      <span>Ưu đãi áp dụng (tự động từ 3 đêm):</span>
+      <b style="color:var(--ok)" id="b_discount">Không áp dụng</b>
     </div>
     <div style="display:flex;justify-content:space-between;border-top:1px dashed var(--bd);margin-top:6px;padding-top:6px;font-size:16px">
       <span>Ước tính tổng tiền:</span>
       <b style="color:var(--gold)" id="b_total">300.000 ₫</b>
     </div>
+    <div id="b_qr_deposit_box" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--bd);text-align:center">
+      <div style="font-size:12.5px;margin-bottom:6px">Quét mã <b>VietQR</b> bên dưới để đặt cọc 30% (<b id="b_deposit_amt" style="color:var(--ok)">90.000 ₫</b>) — MB Bank · STK: <b>0900000000</b> · Chủ TK: <b>MY HOTEL</b></div>
+      <img id="b_qr_img" src="" alt="Mã VietQR đặt cọc" style="height:130px;border-radius:8px;background:#fff;padding:4px">
+    </div>
   </div>
 
   <label>Ghi chú đặc biệt (không bắt buộc)
-    <input id="bt" placeholder="Ví dụ: Cần phòng tầng cao, check-in muộn lúc 19h...">
+    <input id="bt" placeholder="Ví dụ: Cần phòng tầng cao, nhận phòng muộn lúc 20h...">
+  </label>
+
+  <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;font-size:12.5px;cursor:pointer;margin-top:8px">
+    <input type="checkbox" id="b_agree" checked style="width:auto;margin-top:3px">
+    <span>Tôi đồng ý với <a href="#chinhsach" onclick="dlg.close()" style="color:var(--gold);text-decoration:underline">Chính sách hủy đổi (miễn phí trước 24h) &amp; Chính sách bảo mật</a> của MY HOTEL.</span>
   </label>
 
   <div id="msg"></div>
 
-  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
     <button class="btn outline-dark" onclick="dlg.close()">Đóng</button>
     <button class="btn" id="bk" onclick="sendBook()">Gửi Yêu Cầu Đặt Phòng</button>
   </div>
@@ -799,35 +946,12 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
   </div>
 </dialog>
 
-<!-- Modal Thử Nghiệm QR Phòng -->
-<dialog id="dlg_qr_demo">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <h3 style="margin:0;font-family:Georgia,serif;color:var(--gold);font-size:20px">📱 Mô Phỏng Khách Quét QR Phòng</h3>
-    <button onclick="dlg_qr_demo.close()" style="background:none;border:0;font-size:22px;cursor:pointer;color:var(--mut)">✕</button>
-  </div>
-  <p class="mut" style="margin-top:0">Chọn số phòng mà bạn muốn mô phỏng trải nghiệm quét mã QR tại phòng (gọi món, chat với lễ tân, báo khẩn cấp):</p>
-  <label>Chọn số phòng (1 đến 25):
-    <select id="qr_select_room">
-      <option value="1">Phòng 1 (Thường)</option>
-      <option value="5">Phòng 5 (Thường)</option>
-      <option value="10">Phòng 10 (Thường)</option>
-      <option value="16">Phòng 16 (VIP Suite)</option>
-      <option value="20">Phòng 20 (VIP Suite)</option>
-      <option value="25">Phòng 25 (VIP Suite)</option>
-    </select>
-  </label>
-  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
-    <button class="btn outline-dark" onclick="dlg_qr_demo.close()">Hủy</button>
-    <button class="btn" onclick="goToQR()">Mở Giao Diện Khách Quét QR →</button>
-  </div>
-</dialog>
-
 <script src="config.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const dlg = $('dlg'), dlg_room = $('dlg_room'), dlg_qr_demo = $('dlg_qr_demo');
+const dlg = $('dlg'), dlg_room = $('dlg_room');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => (Math.round(n || 0)).toLocaleString('vi-VN') + ' ₫';
 
@@ -857,32 +981,106 @@ window.addEventListener('hashchange', checkAdminShortcut);
 
 function toggleMenu() {
   const nav = $('nv');
-  nav.classList.toggle('open');
+  const open = nav.classList.toggle('open');
+  const mb = $('mb');
+  if (mb) mb.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
+function closeMenu() {
+  const nav = $('nv');
+  if (nav) nav.classList.remove('open');
+  const mb = $('mb');
+  if (mb) mb.setAttribute('aria-expanded', 'false');
+}
+
+// Đóng dialog khi bấm ra nền ngoài (backdrop)
+[dlg, dlg_room].forEach(d => {
+  if (!d) return;
+  d.addEventListener('click', e => {
+    const r = d.getBoundingClientRect();
+    const inDialog = r.top <= e.clientY && e.clientY <= r.top + r.height && r.left <= e.clientX && e.clientX <= r.left + r.width;
+    if (!inDialog) d.close();
+  });
+});
+
+// Chuyển đổi ngôn ngữ Tiếng Việt / English (i18n)
+let curLang = localStorage.getItem('ks_lang') || 'vi';
+const I18N_MAP = {
+  en: {
+    nav_home: 'Home', nav_exp: 'Experiences', nav_promo: 'Offers', nav_rooms: 'Rooms & Suites',
+    nav_serv: 'Services', nav_rev: 'Reviews', nav_lookup: 'Lookup', nav_branch: 'Branches',
+    nav_policy: 'Policies', nav_contact: 'Contact', btn_book_top: '📅 Book Now',
+    hero_title: 'Luxury Stay & Coastal Resort Experience',
+    hero_sub: '5-star urban hotel in Ho Chi Minh City (Le Van Viet HQ) and beachfront resorts in Nha Trang & Vung Tau with 24/7 smart QR room service.',
+    btn_book_now: 'Book Your Stay', btn_explore: 'Explore Rooms',
+    rooms_title: 'Rooms & Suites', rev_title: 'Guest Reviews',
+    lookup_title: 'Online Booking & Invoice Lookup', branch_title: 'Our Hotel Branches',
+    policy_title: 'Hotel Policies & Privacy', contact_title: '24/7 Contact & Support'
+  },
+  vi: {
+    nav_home: 'Trang chủ', nav_exp: 'Trải nghiệm', nav_promo: 'Ưu đãi', nav_rooms: 'Phòng & Suite',
+    nav_serv: 'Dịch vụ', nav_rev: 'Đánh giá', nav_lookup: 'Tra cứu', nav_branch: 'Chi nhánh',
+    nav_policy: 'Chính sách', nav_contact: 'Liên hệ', btn_book_top: '📅 Đặt phòng',
+    hero_title: 'Không Gian Nghỉ Dưỡng & Lưu Trú Đẳng Cấp',
+    hero_sub: 'Hệ thống khách sạn đô thị tại TP. Hồ Chí Minh (Trụ sở Lê Văn Việt) cùng khu nghỉ dưỡng biển tại Nha Trang & Vũng Tàu với dịch vụ phòng thông minh 24/7.',
+    btn_book_now: 'Đặt phòng ngay', btn_explore: 'Khám phá các phòng',
+    rooms_title: 'Phòng & Suite', rev_title: 'Đánh Giá Từ Khách Lưu Trú',
+    lookup_title: 'Tra Cứu Đặt Phòng & Hóa Đơn Trực Tuyến', branch_title: 'Hệ Thống Chi Nhánh',
+    policy_title: 'Chính Sách & Quy Định Lưu Trú', contact_title: 'Liên Hệ & Hỗ Trợ 24/7'
+  }
+};
+function applyLang() {
+  const dict = I18N_MAP[curLang] || I18N_MAP.vi;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (dict[k]) el.textContent = dict[k];
+  });
+  const lb = $('lang_btn');
+  if (lb) lb.textContent = curLang === 'vi' ? '🌐 EN' : '🌐 VI';
+}
+function toggleLang() {
+  curLang = curLang === 'vi' ? 'en' : 'vi';
+  try { localStorage.setItem('ks_lang', curLang); } catch (e) {}
+  applyLang();
+}
+applyLang();
 
 /* --- Khởi tạo Firestore hoặc Fallback Local --- */
 let DB = null;
 let WHY = '';
-function updateLiveRoomBadges() {
+function getLiveAvailableCount(loai) {
+  let total = loai === 'VIP' ? 10 : 15;
   try {
     const cur = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
     if (cur && Array.isArray(cur.rooms) && cur.rooms.length) {
-      const emptyStd = cur.rooms.filter(r => r.loai !== 'VIP' && r.tt === 0).length;
-      const emptyVip = cur.rooms.filter(r => r.loai === 'VIP' && r.tt === 0).length;
-      const elStd = $('avail_std'), elVip = $('avail_vip');
-      if (elStd) {
-        elStd.textContent = emptyStd > 0 ? `🟢 Còn ${emptyStd} phòng trống` : '🔴 Tạm hết phòng trống';
-        elStd.style.color = emptyStd > 0 ? 'var(--ok)' : 'var(--bz)';
-      }
-      if (elVip) {
-        elVip.textContent = emptyVip > 0 ? `🟢 Còn ${emptyVip} phòng trống` : '🔴 Tạm hết phòng trống';
-        elVip.style.color = emptyVip > 0 ? 'var(--ok)' : 'var(--bz)';
-      }
+      total = cur.rooms.filter(r => (loai === 'VIP' ? r.loai === 'VIP' : r.loai !== 'VIP') && r.tt === 0).length;
+    }
+    const localBk = JSON.parse(localStorage.getItem('ks_bookings') || '[]');
+    const pendingCnt = localBk.filter(b => !b.st && (loai === 'VIP' ? b.loai === 'VIP' : b.loai !== 'VIP')).reduce((s, b) => s + (Number(b.soPhong) || 1), 0);
+    return Math.max(0, total - pendingCnt);
+  } catch (e) {
+    return total;
+  }
+}
+
+function updateLiveRoomBadges() {
+  try {
+    const emptyStd = getLiveAvailableCount('Thường');
+    const emptyVip = getLiveAvailableCount('VIP');
+    const elStd = $('avail_std'), elVip = $('avail_vip');
+    if (elStd) {
+      elStd.textContent = emptyStd > 0 ? `🟢 Còn ${emptyStd}/15 phòng trống (Thời gian thực)` : '🔴 Tạm hết phòng trống';
+      elStd.style.color = emptyStd > 0 ? 'var(--ok)' : 'var(--bz)';
+    }
+    if (elVip) {
+      elVip.textContent = emptyVip > 0 ? `🟢 Còn ${emptyVip}/10 phòng trống (Thời gian thực)` : '🔴 Tạm hết phòng trống';
+      elVip.style.color = emptyVip > 0 ? 'var(--ok)' : 'var(--bz)';
     }
   } catch (e) {}
 }
 updateLiveRoomBadges();
-window.addEventListener('storage', e => { if (e.key === 'ks_web_v1') updateLiveRoomBadges(); });
+window.addEventListener('storage', e => {
+  if (e.key === 'ks_web_v1' || e.key === 'ks_bookings') updateLiveRoomBadges();
+});
 
 try {
   if (window.FIREBASE_CONFIG && window.firebase) {
@@ -897,8 +1095,10 @@ try {
           const cur = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
           const d = doc.data();
           if (Array.isArray(d.rooms)) cur.rooms = d.rooms;
+          if (Array.isArray(d.users) && d.users.length) cur.users = d.users;
           if (Array.isArray(d.menu)) cur.menu = d.menu;
           if (d.settings) cur.settings = d.settings;
+          if (Array.isArray(d.ca)) cur.ca = d.ca;
           if (Array.isArray(d.dt)) cur.dt = d.dt;
           localStorage.setItem('ks_web_v1', JSON.stringify(cur));
           updateLiveRoomBadges();
@@ -938,9 +1138,15 @@ function calcBookTotal() {
   const loai = $('bl').value;
   const kieu = $('b_kieu') ? $('b_kieu').value : 'ngay';
   const isHour = kieu === 'gio';
-  const qty = parseInt($('bm').value) || 1;
+  const rawQty = parseInt($('bm').value);
+  const qty = Math.min(30, Math.max(1, isNaN(rawQty) ? 1 : rawQty));
+  const rawRooms = parseInt($('b_rooms_cnt')?.value);
+  const maxAvail = Math.max(1, getLiveAvailableCount(loai));
+  const roomsCnt = Math.min(maxAvail, Math.max(1, isNaN(rawRooms) ? 1 : rawRooms));
+  const khach = $('bg') ? $('bg').value : '1-2 người';
+  const payMode = $('b_pay_mode') ? $('b_pay_mode').value : 'Thanh toán tại khách sạn';
 
-  if ($('bm_label')) $('bm_label').textContent = isHour ? 'Số giờ thuê' : 'Số đêm lưu trú';
+  if ($('bm_label')) $('bm_label').textContent = isHour ? 'Số giờ thuê (1 - 24 giờ)' : 'Số đêm lưu trú (1 - 30 đêm)';
   if ($('b_time_wrap')) $('b_time_wrap').style.display = isHour ? 'block' : 'none';
 
   const rate = isHour
@@ -948,17 +1154,54 @@ function calcBookTotal() {
     : (loai === 'VIP' ? 600000 : 300000);
   $('b_rate').textContent = money(rate) + (isHour ? '/giờ' : '/đêm');
 
+  // Tính thời gian trả phòng dự kiến
+  if ($('b_checkout_est')) {
+    if (isHour) {
+      const gv = ($('b_gio_vao')?.value || '14:00').split(':');
+      const endH = ((parseInt(gv[0]) || 14) + qty) % 24;
+      const endStr = String(endH).padStart(2, '0') + ':' + (gv[1] || '00');
+      $('b_checkout_est').textContent = `${roomsCnt} phòng × ${qty} giờ (Trả dự kiến ${endStr})`;
+    } else {
+      $('b_checkout_est').textContent = `${roomsCnt} phòng × ${qty} đêm (Trả trước 12:00)`;
+    }
+  }
+
+  // Phụ thu giường phụ nếu chọn Nhóm 3-4 người ở phòng Thường
+  let extraFee = 0;
+  if (khach.includes('3-4') && loai !== 'VIP') {
+    extraFee = (isHour ? 30000 : 100000) * qty * roomsCnt;
+  }
+  if ($('b_extra_row')) {
+    $('b_extra_row').style.display = extraFee > 0 ? 'flex' : 'none';
+    if ($('b_extra_fee')) $('b_extra_fee').textContent = '+' + money(extraFee);
+  }
+
   let discount = 0;
-  let discountText = 'Không áp dụng';
+  let discountText = 'Không áp dụng (cần từ 3 đêm)';
   if (!isHour && qty >= 3) {
     discount = 0.15; // Giảm 15% cho từ 3 đêm
-    discountText = 'Giảm 15% (ở từ 3 đêm)';
+    discountText = '🎁 Giảm 15% (ưu đãi từ 3 đêm)';
   }
   $('b_discount').textContent = discountText;
 
-  const rawTotal = rate * qty;
+  const rawTotal = (rate * qty * roomsCnt) + extraFee;
   const finalTotal = Math.round(rawTotal * (1 - discount));
   $('b_total').textContent = money(finalTotal);
+
+  // Hiển thị mã VietQR nếu khách chọn Đặt cọc trước 30%
+  const qrBox = $('b_qr_deposit_box');
+  if (qrBox) {
+    if (payMode.includes('VietQR')) {
+      const dep = Math.round(finalTotal * 0.3);
+      qrBox.style.display = 'block';
+      if ($('b_deposit_amt')) $('b_deposit_amt').textContent = money(dep);
+      if ($('b_qr_img')) {
+        $('b_qr_img').src = `https://img.vietqr.io/image/MBBANK-0900000000-compact2.png?amount=${dep}&addInfo=${encodeURIComponent('COC PHONG ' + ($('bn')?.value || 'MYHOTEL'))}`;
+      }
+    } else {
+      qrBox.style.display = 'none';
+    }
+  }
 }
 
 async function sendBook() {
@@ -966,30 +1209,71 @@ async function sendBook() {
   const ten = $('bn').value.trim();
   const sdt = $('bs').value.trim();
   const email = $('be').value.trim();
+  const branch = $('b_branch') ? $('b_branch').value : 'CN TP. Hồ Chí Minh (451 Lê Văn Việt)';
   const kieu = $('b_kieu') ? $('b_kieu').value : 'ngay';
-  const sl = parseInt($('bm').value) || 1;
+  const sl = parseInt($('bm').value) || 0;
+  const soPhong = parseInt($('b_rooms_cnt')?.value) || 1;
   const ngay = $('bd').value;
   const gioVao = $('b_gio_vao') ? $('b_gio_vao').value : '14:00';
   const loai = $('bl').value;
   const khach = $('bg').value;
+  const payMode = $('b_pay_mode') ? $('b_pay_mode').value : 'Thanh toán tại khách sạn';
   const note = $('bt').value.trim();
+  const agreed = $('b_agree') ? $('b_agree').checked : true;
+  const today = new Date().toLocaleDateString('en-CA');
 
   m.style.color = 'var(--bz)';
-  if (!ten || !/^[0-9+\s]{8,15}$/.test(sdt) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !(sl > 0) || !ngay) {
-    m.textContent = 'Vui lòng nhập họ tên, số điện thoại, email hợp lệ, ngày nhận và thời lượng thuê.';
+  const lastBkTs = Number(localStorage.getItem('ks_last_book_ts') || 0);
+  if (Date.now() - lastBkTs < 30000) {
+    const wait = Math.ceil((30000 - (Date.now() - lastBkTs)) / 1000);
+    m.textContent = `⏳ Bạn vừa gửi yêu cầu đặt phòng! Vui lòng đợi ${wait} giây trước khi gửi đơn mới.`;
     return;
   }
+  if (!ten || !/^[0-9+\s]{8,15}$/.test(sdt)) {
+    m.textContent = 'Vui lòng nhập đầy đủ Họ tên và Số điện thoại hợp lệ (8–15 chữ số).';
+    return;
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    m.textContent = 'Địa chỉ Email không đúng định dạng (bạn có thể sửa lại hoặc để trống nếu chỉ nhận xác nhận qua SĐT/Zalo).';
+    return;
+  }
+  if (!ngay || ngay < today) {
+    m.textContent = 'Ngày nhận phòng không hợp lệ (không được chọn ngày trong quá khứ).';
+    return;
+  }
+  if (sl < 1 || sl > 30) {
+    m.textContent = 'Thời lượng lưu trú phải từ 1 đến 30 đêm (hoặc 1 đến 24 giờ).';
+    return;
+  }
+  const availNow = getLiveAvailableCount(loai);
+  if (soPhong < 1 || soPhong > availNow) {
+    m.textContent = `Hiện hạng phòng ${loai} chỉ còn ${availNow} phòng trống. Vui lòng giảm số lượng phòng đặt.`;
+    return;
+  }
+  if (!agreed) {
+    m.textContent = 'Vui lòng tích đồng ý với Chính sách hủy đổi & Chính sách bảo mật trước khi gửi.';
+    return;
+  }
+  try { localStorage.setItem('ks_last_book_ts', String(Date.now())); } catch (e) {}
 
   $('bk').disabled = true;
   m.style.color = 'var(--tx)';
   m.textContent = 'Đang gửi yêu cầu đặt phòng...';
 
-  const id = 'bk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  // Tạo mã đặt phòng bảo mật ngẫu nhiên cao (chống dò đoán tuần tự)
+  const randPart = Array.from(crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(4)) : [Math.random()*255,Math.random()*255,Math.random()*255,Math.random()*255])
+    .map(b => Math.floor(b).toString(36).padStart(2, '0')).join('').slice(0, 6).toUpperCase();
+  const id = 'bk_' + Date.now().toString(36).slice(-4).toUpperCase() + randPart;
+  const fullNote = `[${branch}] [${soPhong} phòng] [${payMode}]` + (note ? ` ${note}` : '');
+
   const bookingData = {
     id,
     ten,
     sdt,
     email,
+    branch,
+    soPhong,
+    payMode,
     loai,
     kieu,
     ngay,
@@ -997,7 +1281,7 @@ async function sendBook() {
     dem: kieu === 'ngay' ? sl : 0,
     gio: kieu === 'gio' ? sl : 0,
     khach,
-    note,
+    note: fullNote,
     t: Date.now(),
     st: 0 // 0: Mới, 1: Đã liên hệ/xếp phòng, 2: Đã hủy
   };
@@ -1025,14 +1309,17 @@ async function sendBook() {
     localStorage.setItem('ks_chatbot_guest_name', `${ten} (${sdt})`);
   } catch (e) {}
 
+  updateLiveRoomBadges();
+
   m.style.color = 'var(--ok)';
+  const last4 = sdt.replace(/\D/g, '').slice(-4);
   m.innerHTML = `
     <div style="background:color-mix(in srgb, var(--ok) 12%, transparent);border:1px solid var(--ok);border-radius:10px;padding:12px;margin-top:6px">
       <b>🎉 Đã gửi yêu cầu đặt phòng thành công!</b><br>
-      Mã đặt phòng: <b style="color:var(--gold)">${id}</b>
+      Mã đặt phòng bảo mật: <b style="color:var(--gold)">${id}</b>
       <button type="button" onclick="navigator.clipboard.writeText('${id}');this.textContent='✓ Đã chép'" style="margin-left:6px;padding:2px 8px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer;font-size:12px">📋 Sao chép mã</button><br>
-      <span style="font-size:13px">Lễ tân sẽ liên hệ số <b>${esc(sdt)}</b> để xác nhận. Email kết quả sẽ được gửi đến <b>${esc(email)}</b> sau khi đơn được duyệt.</span><br>
-      <button type="button" onclick="dlg.close();location.hash='#hoadon';$('hc').value='${id}';tra()" style="margin-top:8px;padding:6px 12px;border-radius:8px;border:0;background:var(--gold);color:#1b1405;font-weight:700;cursor:pointer;font-size:12.5px">🔍 Xem trạng thái đơn đặt phòng này →</button>
+      <span style="font-size:13px">Lễ tân trực 24/7 sẽ gọi điện / nhắn Zalo tới số <b>${esc(sdt)}</b> trong 5–10 phút.${email ? ` Email xác nhận cũng sẽ được gửi tới <b>${esc(email)}</b>.` : ''}</span><br>
+      <button type="button" onclick="dlg.close();location.hash='#hoadon';$('hc').value='${id}';if($('hc_pin'))$('hc_pin').value='${last4}';tra()" style="margin-top:8px;padding:6px 12px;border-radius:8px;border:0;background:var(--gold);color:#1b1405;font-weight:700;cursor:pointer;font-size:12.5px">🔍 Xem trạng thái đơn đặt phòng này →</button>
     </div>
   `;
 
@@ -1066,7 +1353,7 @@ function viewRoomDetail(type) {
       <li>Tủ lạnh minibar, máy pha cà phê espresso, trà hảo hạng</li>
       <li>Áo choàng tắm lụa, máy sấy tóc ion, bàn ủi hơi nước</li>
     </ul>
-    <p><b>Giá niêm yết:</b> <span style="font-size:18px;color:var(--gold);font-weight:700">600.000 ₫/ngày</span> hoặc <span style="font-weight:600">120.000 ₫/giờ</span></p>
+    <p><b>Giá niêm yết (đã gồm VAT &amp; phí dịch vụ):</b> <span style="font-size:18px;color:var(--gold);font-weight:700">600.000 ₫/đêm</span> hoặc <span style="font-weight:600">120.000 ₫/giờ</span></p>
   ` : `
     <div style="border-radius:12px;overflow:hidden;height:180px;margin-bottom:14px;position:relative">
       <img src="https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=80"
@@ -1075,7 +1362,7 @@ function viewRoomDetail(type) {
       <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.1),rgba(7,23,40,0.85));display:flex;align-items:flex-end;padding:12px">
         <div style="color:#fff">
           <b style="font-size:16px">Không gian nghỉ dưỡng ấm cúng và tiện nghi</b><br>
-          <small style="color:var(--gold)">Diện tích: 28 m² · Sức chứa: 2 người lớn</small>
+          <small style="color:var(--gold)">Diện tích: 28 m² · Tiêu chuẩn: 2 người lớn (Tối đa 3–4 khách, phụ thu giường phụ 100.000 ₫/đêm)</small>
         </div>
       </div>
     </div>
@@ -1088,7 +1375,7 @@ function viewRoomDetail(type) {
       <li>Điều hòa 2 chiều công nghệ Inverter êm ái</li>
       <li>Bàn làm việc tiện lợi, két sắt an toàn</li>
     </ul>
-    <p><b>Giá niêm yết:</b> <span style="font-size:18px;color:var(--gold);font-weight:700">300.000 ₫/ngày</span> hoặc <span style="font-weight:600">60.000 ₫/giờ</span></p>
+    <p><b>Giá niêm yết (đã gồm VAT &amp; phí dịch vụ):</b> <span style="font-size:18px;color:var(--gold);font-weight:700">300.000 ₫/đêm</span> hoặc <span style="font-weight:600">60.000 ₫/giờ</span></p>
   `;
 
   $('r_book_btn').onclick = () => {
@@ -1098,25 +1385,47 @@ function viewRoomDetail(type) {
   dlg_room.showModal();
 }
 
-/* --- Tra Cứu Đặt Phòng & Hóa Đơn Trực Tuyến --- */
+/* --- Tra Cứu Đặt Phòng & Hóa Đơn Trực Tuyến (Bảo mật thông tin cá nhân) --- */
+function maskPhone(p) {
+  const s = String(p || '').replace(/\s+/g, '');
+  if (s.length <= 4) return s;
+  return s.slice(0, 3) + '***' + s.slice(-3);
+}
+function maskName(n) {
+  const parts = String(n || '').trim().split(/\s+/);
+  if (parts.length <= 1) return n;
+  return parts[0] + ' *** ' + parts[parts.length - 1];
+}
+
 async function tra() {
   const raw = $('hc').value.trim();
+  const pin = ($('hc_pin')?.value || '').trim().replace(/\D/g, '');
   const code = raw.toUpperCase();
   const r = $('rs');
   if (!raw) { r.innerHTML = ''; return; }
 
-  r.innerHTML = '<p style="text-align:center;padding:14px">Đang tra cứu dữ liệu trên hệ thống...</p>';
+  // Chặn tra cứu chỉ bằng SĐT trần nếu không nhập kèm Mã đặt phòng ở ô bên cạnh
+  if (/^[0-9+\s]{8,15}$/.test(raw) && !pin) {
+    r.innerHTML = `
+      <div class="c" style="text-align:center;color:var(--wn)">
+        <p>🔒 <b>Bảo mật thông tin khách hàng:</b> Không cho phép tra cứu công khai chỉ bằng Số điện thoại.</p>
+        <small class="mut">Vui lòng nhập <b>Mã đặt phòng</b> (<code>bk_...</code>) hoặc <b>Mã hóa đơn</b> (<code>HD...</code>) vào ô thứ nhất và <b>4 số cuối SĐT</b> vào ô thứ hai để xác thực.</small>
+      </div>
+    `;
+    return;
+  }
 
-  // A. Kiểm tra xem người dùng nhập Mã đặt phòng (bk_...) hoặc Số điện thoại đặt phòng
+  r.innerHTML = '<p style="text-align:center;padding:14px">Đang xác thực và tra cứu dữ liệu...</p>';
+
+  // A. Kiểm tra theo Mã đặt phòng (bk_...) kèm xác thực 4 số cuối SĐT (nếu có)
   let matchedBookings = [];
-  if (DB) {
+  if (DB && raw.toLowerCase().startsWith('bk_')) {
     try {
-      if (raw.toLowerCase().startsWith('bk_')) {
-        const bDoc = await DB.collection('bookings').doc(raw.toLowerCase()).get();
-        if (bDoc.exists) matchedBookings.push(bDoc.data());
-      } else if (/^[0-9+\s]{8,15}$/.test(raw)) {
-        const snap = await DB.collection('bookings').where('sdt', '==', raw).get();
-        snap.forEach(d => matchedBookings.push(d.data()));
+      const bDoc = await DB.collection('bookings').doc(raw).get();
+      if (bDoc.exists) matchedBookings.push(bDoc.data());
+      else {
+        const bDocLow = await DB.collection('bookings').doc(raw.toLowerCase()).get();
+        if (bDocLow.exists) matchedBookings.push(bDocLow.data());
       }
     } catch (e) {}
   }
@@ -1124,14 +1433,23 @@ async function tra() {
   if (!matchedBookings.length) {
     try {
       const localBk = JSON.parse(localStorage.getItem('ks_bookings') || '[]');
-      matchedBookings = localBk.filter(b =>
-        (b.id && b.id.toLowerCase() === raw.toLowerCase()) ||
-        (b.sdt && b.sdt.replace(/\s+/g, '') === raw.replace(/\s+/g, ''))
-      );
+      matchedBookings = localBk.filter(b => b.id && b.id.toLowerCase() === raw.toLowerCase());
     } catch (e) {}
   }
 
   if (matchedBookings.length) {
+    // Nếu đơn có SĐT và người dùng nhập PIN 4 số cuối không khớp -> yêu cầu nhập đúng 4 số cuối SĐT
+    const b0 = matchedBookings[0];
+    const cleanPhone = String(b0.sdt || '').replace(/\D/g, '');
+    if (cleanPhone.length >= 4 && (!pin || !cleanPhone.endsWith(pin.slice(-4)))) {
+      r.innerHTML = `
+        <div class="c" style="text-align:center;color:var(--wn)">
+          <p>🔐 Vui lòng nhập chính xác <b>4 số cuối Số điện thoại</b> đã dùng đặt đơn <b>${esc(b0.id)}</b> vào ô xác thực bên cạnh.</p>
+        </div>
+      `;
+      return;
+    }
+
     r.innerHTML = matchedBookings.sort((a, b) => (b.t || 0) - (a.t || 0)).map(b => {
       const stText = b.st === 1 ? '✅ Đã duyệt & Xếp phòng' : b.st === 2 ? '❌ Đã hủy' : '⏳ Đang chờ lễ tân xác nhận';
       const stColor = b.st === 1 ? 'var(--ok)' : b.st === 2 ? 'var(--bz)' : 'var(--wn)';
@@ -1142,8 +1460,8 @@ async function tra() {
             <h3 style="margin:0;color:var(--navy)">ĐƠN ĐẶT PHÒNG: ${esc(b.id)}</h3>
             <span class="tag" style="margin:0;background:${stColor};color:#fff">${stText}</span>
           </div>
-          <div class="row"><span>Khách hàng</span><b>${esc(b.ten)} · ${esc(b.sdt)}</b></div>
-          <div class="row"><span>Hạng phòng đăng ký</span><b>${esc(b.loai)}</b></div>
+          <div class="row"><span>Khách hàng (Đã che bảo mật)</span><b>${esc(maskName(b.ten))} · ${esc(maskPhone(b.sdt))}</b></div>
+          <div class="row"><span>Chi nhánh &amp; Số lượng</span><b>${esc(b.branch || 'CN TP. Hồ Chí Minh')} · ${b.soPhong || 1} phòng (${esc(b.loai)})</b></div>
           <div class="row"><span>Số phòng được xếp</span><b>${b.assignedRoom ? 'Phòng ' + esc(b.assignedRoom) : 'Sẽ thông báo khi duyệt'}</b></div>
           <div class="row"><span>Ngày nhận &amp; Thời lượng</span><b>${esc(b.ngay)} · ${esc(durText)}</b></div>
         </div>
@@ -1195,10 +1513,10 @@ async function tra() {
         <h3 style="margin:0;color:var(--navy)">HÓA ĐƠN: ${esc(v.code)}</h3>
         <span class="tag" style="margin:0">Đã thanh toán</span>
       </div>
-      <div class="row"><span>Khách hàng</span><b>${esc(v.ten)}</b></div>
+      <div class="row"><span>Khách hàng (Đã che bảo mật)</span><b>${esc(maskName(v.ten))} · ${esc(maskPhone(v.sdt))}</b></div>
       <div class="row"><span>Phòng lưu trú</span><b>Phòng ${esc(v.ma || v.room)} (${esc(v.loai)})</b></div>
       <div class="row"><span>Thời gian thanh toán</span><b>${new Date(v.t).toLocaleString('vi-VN')}</b></div>
-      <div class="row"><span>Tiền phòng (${v.sl ? v.sl + ' ' + (v.kieu === 'ngay' ? 'ngày' : 'giờ') : ''})</span><b>${money(v.tp)}</b></div>
+      <div class="row"><span>Tiền phòng (${v.sl ? v.sl + ' ' + (v.kieu === 'ngay' ? 'đêm' : 'giờ') : ''})</span><b>${money(v.tp)}</b></div>
       <div style="margin-top:8px">
         <small class="mut"><b>Chi tiết phụ phí dịch vụ:</b></small>
         ${itemsHtml}
@@ -1215,16 +1533,6 @@ async function tra() {
   `;
 }
 
-/* --- Mô Phỏng Quét QR Phòng --- */
-function openQRDemo() {
-  dlg_qr_demo.showModal();
-}
-function goToQR() {
-  const rm = $('qr_select_room').value;
-  window.open(`quantri.html?demo=1#phong-${rm}`, '_blank');
-  dlg_qr_demo.close();
-}
-
 /* --- Gửi Ý Kiến Đóng Góp / Liên Hệ --- */
 function sendContact() {
   const name = $('ct_name').value.trim();
@@ -1237,6 +1545,13 @@ function sendContact() {
     st.textContent = 'Vui lòng điền họ tên, thông tin liên hệ và nội dung tin nhắn.';
     return;
   }
+  const lastCtTs = Number(localStorage.getItem('ks_last_contact_ts') || 0);
+  if (Date.now() - lastCtTs < 30000) {
+    st.style.color = 'var(--bz)';
+    st.textContent = '⏳ Bạn vừa gửi tin nhắn liên hệ. Vui lòng đợi 30 giây trước khi gửi tiếp!';
+    return;
+  }
+  try { localStorage.setItem('ks_last_contact_ts', String(Date.now())); } catch (e) {}
 
   st.style.color = 'var(--ok)';
   st.textContent = 'Đang gửi thông tin...';
