@@ -2617,6 +2617,59 @@ function getPublicRoomServiceBaseUrl() {
   return 'https://wuocbao.github.io/quan_ly-ksan/quantri.html';
 }
 
+function qrEmailTableHTML(url) {
+  if (typeof qrcode !== 'function') {
+    const fallbackImg = `https://quickchart.io/qr?size=220&margin=2&text=${encodeURIComponent(url)}`;
+    return `<img src="${esc(fallbackImg)}" width="180" height="180" alt="QR Code" style="display:block;margin:0 auto">`;
+  }
+  try {
+    const q = qrcode(0, 'L');
+    q.addData(url);
+    q.make();
+    const n = q.getModuleCount();
+    const cell = n > 37 ? 4 : 5;
+    const totalPx = n * cell;
+
+    // Hàng định hình cột kiêm viền trắng phía trên (giúp Gmail hiển thị chuẩn kích thước từng ô vuông mà không dùng thẻ <img>)
+    let topRow = '';
+    for (let c = 0; c < n; c++) {
+      topRow += `<td width="${cell}" style="width:${cell}px;height:${cell}px;padding:0"></td>`;
+    }
+
+    let rowsHtml = `<tr style="height:${cell}px">${topRow}</tr>`;
+    for (let r = 0; r < n; r++) {
+      let rowCells = '';
+      let c = 0;
+      while (c < n) {
+        const dark = q.isDark(r, c);
+        let span = 1;
+        while (c + span < n && q.isDark(r, c + span) === dark) {
+          span++;
+        }
+        const sp = span > 1 ? ` colspan="${span}"` : '';
+        if (dark) {
+          rowCells += `<td${sp} bgcolor="#000000" style="height:${cell}px;padding:0;background:#000000"></td>`;
+        } else {
+          rowCells += `<td${sp} style="height:${cell}px;padding:0"></td>`;
+        }
+        c += span;
+      }
+      rowsHtml += `<tr style="height:${cell}px">${rowCells}</tr>`;
+    }
+
+    return `
+      <div style="display:inline-block;padding:12px;background:#ffffff;border:2px solid #cbd5e1;border-radius:10px;margin:6px auto">
+        <table width="${totalPx}" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:${totalPx}px;border-collapse:collapse;border-spacing:0;table-layout:fixed;margin:0 auto;background:#ffffff;font-size:0;line-height:0">
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (e) {
+    const fallbackImg = `https://quickchart.io/qr?size=220&margin=2&text=${encodeURIComponent(url)}`;
+    return `<img src="${esc(fallbackImg)}" width="180" height="180" alt="QR Code" style="display:block;margin:0 auto">`;
+  }
+}
+
 function getBookingQrRooms(b) {
   if (!b) return [];
   const baseUrl = getPublicRoomServiceBaseUrl();
@@ -2631,7 +2684,7 @@ function getBookingQrRooms(b) {
       ? getRoomQrToken(r)
       : (phoneDigits.length >= 4 ? phoneDigits.slice(-4) : ('mh' + (num * 73 + 19).toString(36)));
     const menuUrl = `${baseUrl}#phong-${num}-${pin}`;
-    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=${encodeURIComponent(menuUrl)}`;
+    const qrImgUrl = `https://quickchart.io/qr?size=240&margin=2&text=${encodeURIComponent(menuUrl)}`;
     return {
       ma: num,
       loai: r ? r.loai : (b.loai || 'Thường'),
@@ -2688,21 +2741,21 @@ function bookingEmailHTML(b) {
 
   const qrSectionHTML = qrRooms.length ? `
     <div style="margin:18px 0;padding:16px;background:#f8fafc;border:2px dashed #d4a343;border-radius:12px;text-align:center">
-      <div style="font-size:15px;font-weight:bold;color:#0f2b48;margin-bottom:4px">🍽️ MÃ QR GỌI ĐỒ ĂN &amp; DỊCH VỤ TẠI PHÒNG</div>
-      <div style="font-size:12.5px;color:#475569;margin-bottom:12px">Quét mã QR dưới đây (hoặc bấm nút mở thực đơn) sau khi Check-in để gọi đồ ăn, nước uống nóng sốt lên tận phòng &amp; chat Lễ tân 24/7</div>
-      ${qrRooms.map(q => `
+      <div style="font-size:15px;font-weight:bold;color:#0f2b48;margin-bottom:4px">MÃ QR GỌI ĐỒ ĂN &amp; DỊCH VỤ TẠI PHÒNG</div>
+      <div style="font-size:12.5px;color:#475569;margin-bottom:12px">Quét mã QR dưới đây bằng camera điện thoại (hoặc bấm nút mở thực đơn) sau khi Check-in để gọi đồ ăn, nước uống nóng sốt lên tận phòng &amp; chat Lễ tân 24/7</div>
+      ${qrRooms.map((q, idx) => `
         <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin:10px auto;max-width:280px">
           <div style="font-weight:bold;color:#b88b30;font-size:15px;margin-bottom:6px">PHÒNG ${q.ma} (${esc(q.loai)})</div>
-          <img src="${esc(q.qrImgUrl)}" width="180" height="180" alt="Mã QR gọi món Phòng ${q.ma}" style="display:block;margin:0 auto 8px;border-radius:8px;border:1px solid #f1f5f9">
-          <div style="font-size:12px;color:#64748b;margin-bottom:10px">Mã PIN xác thực phòng: <b style="color:#0f2b48;letter-spacing:1px">${esc(q.pin)}</b></div>
-          <a href="${esc(q.menuUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:9px 16px;background:#d4a343;color:#1b1405;text-decoration:none;font-weight:bold;border-radius:8px;font-size:13px">🍽️ Mở Menu Gọi Đồ Ăn Phòng ${q.ma}</a>
+          ${idx < 2 ? qrEmailTableHTML(q.menuUrl) : ''}
+          <div style="font-size:12px;color:#64748b;margin:8px 0 10px">Mã PIN xác thực phòng: <b style="color:#0f2b48;letter-spacing:1px">${esc(q.pin)}</b></div>
+          <a href="${esc(q.menuUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:10px 18px;background:#d4a343;color:#1b1405;text-decoration:none;font-weight:bold;border-radius:8px;font-size:13px">▸ Mở Menu Gọi Đồ Ăn Phòng ${q.ma}</a>
         </div>
       `).join('')}
       <div style="font-size:11.5px;color:#64748b;margin-top:6px">* Lưu ý: Thực đơn gọi món qua QR sẽ tự động mở khóa ngay khi Quý khách hoàn tất thủ tục nhận phòng (Check-in) tại quầy lễ tân.</div>
     </div>
   ` : `
     <div style="margin:16px 0;padding:12px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;font-size:13px;color:#92400e">
-      🍽️ <b>Tiện ích gọi đồ ăn qua QR tại phòng:</b> Mã QR gọi món riêng của phòng sẽ được gửi ngay khi lễ tân xếp số phòng cụ thể (hoặc Quý khách quét trực tiếp mã QR đặt tại bàn trong phòng sau khi Check-in).
+      <b>Tiện ích gọi đồ ăn qua QR tại phòng:</b> Mã QR gọi món riêng của phòng sẽ được gửi ngay khi lễ tân xếp số phòng cụ thể (hoặc Quý khách quét trực tiếp mã QR đặt tại bàn trong phòng sau khi Check-in).
     </div>
   `;
 
@@ -2804,8 +2857,8 @@ function openMailtoFallback(b, reasonMsg) {
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
         ${qrRooms.map(q => `
           <div style="background:#fff;color:#0f2b48;padding:8px 10px;border-radius:8px;border:1px solid #e2e8f0;font-size:12px">
-            <b>Phòng ${q.ma}</b> · PIN: <b>${esc(q.pin)}</b><br>
-            <img src="${esc(q.qrImgUrl)}" alt="QR Phòng ${q.ma}" style="width:110px;height:110px;display:block;margin:4px auto">
+            <b>Phòng ${q.ma}</b> · PIN: <b>${esc(q.pin)}</b>
+            <div style="width:120px;margin:4px auto">${qrSvg(q.menuUrl)}</div>
           </div>
         `).join('')}
       </div>
