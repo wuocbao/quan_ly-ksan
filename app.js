@@ -53,8 +53,15 @@ const sanitizeUserObj = u => {
   return { u: String(u.u).trim(), ph, r: u.r === 'QL' ? 'QL' : 'NV', n: u.n || u.u };
 };
 const sanitizeSettings = st => {
-  const s = Object.assign({}, DEFAULT_SETTINGS, st || {});
-  if (!s.ownerEmail || s.ownerEmail === 'baoq5342@gmail.com') s.ownerEmail = 'qbao308.01@gmail.com';
+  let savedMailCfg = {};
+  try { savedMailCfg = JSON.parse(localStorage.getItem('ks_email_cfg') || '{}'); } catch (e) {}
+  const fileMailCfg = window.EMAIL_CONFIG || {};
+  const s = Object.assign({}, DEFAULT_SETTINGS, fileMailCfg, savedMailCfg, st || {});
+  if (!s.gasMailUrl && (savedMailCfg.gasMailUrl || fileMailCfg.gasMailUrl)) s.gasMailUrl = savedMailCfg.gasMailUrl || fileMailCfg.gasMailUrl;
+  if (!s.ejsService && (savedMailCfg.ejsService || fileMailCfg.ejsService)) s.ejsService = savedMailCfg.ejsService || fileMailCfg.ejsService;
+  if (!s.ejsTemplate && (savedMailCfg.ejsTemplate || fileMailCfg.ejsTemplate)) s.ejsTemplate = savedMailCfg.ejsTemplate || fileMailCfg.ejsTemplate;
+  if (!s.ejsKey && (savedMailCfg.ejsKey || fileMailCfg.ejsKey)) s.ejsKey = savedMailCfg.ejsKey || fileMailCfg.ejsKey;
+  if (!s.ownerEmail || s.ownerEmail === 'baoq5342@gmail.com') s.ownerEmail = fileMailCfg.ownerEmail || 'qbao308.01@gmail.com';
   if (!s.email || s.email === 'hotro@myhotel.vn') s.email = 'cskh@myhotel.vn';
   if (!s.hotline || s.hotline.includes('0900 000')) s.hotline = '0901 888 900';
   if (!s.bankAccount || s.bankAccount === '0900000000') s.bankAccount = '0901888900';
@@ -1273,25 +1280,45 @@ function xoaMon(id) {
 }
 
 /* ---------- Cài đặt Khách Sạn ---------- */
+function saveSettingsFromInputs(silent) {
+  const curS = S.settings || DEFAULT_SETTINGS;
+  const gasRaw = document.getElementById('st_gas_url') ? val('st_gas_url') : (curS.gasMailUrl || '');
+  if (gasRaw && gasRaw.includes('script.google.com') && !gasRaw.includes('/exec')) {
+    toast('⚠ Link Apps Script phải kết thúc bằng /exec (không phải /edit). Hãy chọn Triển khai -> Ứng dụng web!');
+  }
+  S.settings = {
+    hotelName: document.getElementById('st_name') ? (val('st_name') || 'MY HOTEL RESORT') : curS.hotelName,
+    hotelAddress: document.getElementById('st_addr') ? val('st_addr') : curS.hotelAddress,
+    hotline: document.getElementById('st_hotline') ? val('st_hotline') : curS.hotline,
+    email: document.getElementById('st_email') ? val('st_email') : curS.email,
+    ownerEmail: document.getElementById('st_owner_email') ? val('st_owner_email') : (curS.ownerEmail || 'qbao308.01@gmail.com'),
+    bankName: document.getElementById('st_bank') ? (val('st_bank') || 'MBBANK') : curS.bankName,
+    bankAccount: document.getElementById('st_acc') ? val('st_acc') : curS.bankAccount,
+    bankOwner: document.getElementById('st_owner') ? val('st_owner') : curS.bankOwner,
+    ejsService: document.getElementById('st_ejs_service') ? val('st_ejs_service') : (curS.ejsService || ''),
+    ejsTemplate: document.getElementById('st_ejs_template') ? val('st_ejs_template') : (curS.ejsTemplate || ''),
+    ejsKey: document.getElementById('st_ejs_key') ? val('st_ejs_key') : (curS.ejsKey || ''),
+    gasMailUrl: gasRaw
+  };
+  try {
+    localStorage.setItem('ks_email_cfg', JSON.stringify({
+      ownerEmail: S.settings.ownerEmail,
+      gasMailUrl: S.settings.gasMailUrl,
+      ejsService: S.settings.ejsService,
+      ejsTemplate: S.settings.ejsTemplate,
+      ejsKey: S.settings.ejsKey
+    }));
+  } catch (e) {}
+  save();
+  if (!silent) {
+    toast('Đã lưu cấu hình khách sạn thành công!');
+    render();
+  }
+}
+
 function luuCaiDat() {
   if (!guardQL()) return;
-  S.settings = {
-    hotelName: val('st_name') || 'MY HOTEL RESORT',
-    hotelAddress: val('st_addr') || '',
-    hotline: val('st_hotline') || '',
-    email: val('st_email') || '',
-    ownerEmail: val('st_owner_email') || '',
-    bankName: val('st_bank') || 'MBBANK',
-    bankAccount: val('st_acc') || '',
-    bankOwner: val('st_owner') || '',
-    ejsService: val('st_ejs_service') || '',
-    ejsTemplate: val('st_ejs_template') || '',
-    ejsKey: val('st_ejs_key') || '',
-    gasMailUrl: val('st_gas_url') || ''
-  };
-  save();
-  toast('Đã lưu cấu hình khách sạn thành công!');
-  render();
+  saveSettingsFromInputs(false);
 }
 
 function backupData() {
@@ -1931,10 +1958,19 @@ function settingsTabHTML() {
         <label>Template ID<input id="st_ejs_template" placeholder="template_xxxxxxx" value="${esc(s.ejsTemplate || '')}"></label>
         <label>Public Key<input id="st_ejs_key" placeholder="xxxxxxxxxxxxxxx" value="${esc(s.ejsKey || '')}"></label>
       </div>
-      <p class="mut" style="font-size:12px;margin:0 0 10px">Trạng thái: ${s.gasMailUrl ? '<b style="color:var(--ok)">✅ Đã bật Auto 100% qua Google Apps Script</b>' : (s.ejsService && s.ejsTemplate && s.ejsKey) ? '<b style="color:var(--ok)">✅ Đã bật Auto 100% qua EmailJS</b>' : '<b style="color:var(--wn)">📨 Đang dùng FormSubmit (Cần bấm nút "Activate Form" 1 lần duy nhất trong hộp thư/Spam của qbao308.01@gmail.com)</b>'}</p>
+      <p class="mut" style="font-size:12.5px;margin:0 0 10px;line-height:1.55">
+        Trạng thái gửi mail đi cho khách: ${
+          (s.gasMailUrl && s.gasMailUrl.includes('/exec'))
+            ? '<b style="color:var(--ok)">✅ Đã bật Gửi Tự Động 100% tới mọi khách hàng (Google Apps Script)</b>'
+            : (s.ejsService && s.ejsTemplate && s.ejsKey)
+              ? '<b style="color:var(--ok)">✅ Đã bật Gửi Tự Động 100% tới mọi khách hàng (EmailJS)</b>'
+              : '<b style="color:var(--wn)">⚠ Chưa điền link Google Apps Script hoặc mã EmailJS — Để gửi mail ĐI tự động tới hộp thư bất kỳ của khách hàng, vui lòng tạo link Apps Script (Cách 1 ở trên, miễn phí 1 phút). Nếu chưa điền, khi duyệt đơn hệ thống sẽ mở sẵn Gmail Web để bạn bấm gửi trong 1 chạm!</b>'
+        }
+      </p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="bt pr" onclick="luuCaiDat()">💾 Lưu Cài Đặt</button>
-        <button type="button" class="bt" onclick="testAndActivateEmail()">📨 Gửi Email Thử &amp; Kiểm Tra Kích Hoạt</button>
+        <button type="button" class="bt" onclick="testAndActivateEmail()">📨 Lưu &amp; Gửi Email Thử Nghiệm Ngay</button>
+        <button type="button" class="bt sm" onclick="activateFormSubmitDirect()">🔓 Kích hoạt nhận thông báo FormSubmit</button>
       </div>
     </div>
 
@@ -2424,11 +2460,12 @@ function bookingsHTML() {
             ${!b.st ? `
               <button class="bt pr sm" onclick="xepPhongTuBooking('${escJs(b.id)}')">Xếp phòng ngay</button>
               ${!b.contacted ? `<button class="bt sm" onclick="danhDauDaLienHe('${escJs(b.id)}')">📞 Đã liên hệ</button>` : ''}
+              <button class="bt sm" onclick="guiLaiEmail('${escJs(b.id)}')">📧 Gửi mail</button>
               <button class="bt sm" onclick="doiBK('${escJs(b.id)}', 2)">✕ Hủy đơn</button>
               <button class="bt danger sm" onclick="xoaBooking('${escJs(b.id)}')">🗑️ Xóa</button>
             ` : `
               ${roomLabel ? `<span class="mut">Đã xếp: <b>${esc(roomLabel)}</b></span>` : ''}
-              ${b.st === 1 && b.emailStatus !== 'sent' ? `<button class="bt sm" onclick="guiLaiEmail('${escJs(b.id)}')">📧 Gửi lại email</button>` : ''}
+              ${b.st === 1 ? `<button class="bt sm" onclick="guiLaiEmail('${escJs(b.id)}')">📧 ${b.emailStatus === 'sent' ? 'Gửi lại mail' : 'Gửi mail'}</button>` : ''}
               <button class="bt danger sm" onclick="xoaBooking('${escJs(b.id)}')">🗑️ Xóa đơn</button>
             `}
           </div>
@@ -2455,41 +2492,87 @@ function doiBK(id, st) {
 }
 
 /* --- Gửi email xác nhận khi lễ tân duyệt đơn --- */
+function outboundEmailConfigured() {
+  const s = (S && S.settings) || {};
+  const hasGas = !!(s.gasMailUrl && s.gasMailUrl.startsWith('https://script.google.com/') && s.gasMailUrl.includes('/exec'));
+  const hasEjs = !!(s.ejsService && s.ejsTemplate && s.ejsKey);
+  return hasGas || hasEjs;
+}
+
 function emailConfigured() {
-  const s = S && S.settings || {};
-  return !!(s.ownerEmail || s.gasMailUrl || (s.ejsService && s.ejsTemplate && s.ejsKey));
+  return outboundEmailConfigured();
+}
+
+function activateFormSubmitDirect() {
+  const s = (S && S.settings) || DEFAULT_SETTINGS;
+  const ownerMail = (val('st_owner_email') || s.ownerEmail || 'qbao308.01@gmail.com').trim();
+  const f = document.createElement('form');
+  f.method = 'POST';
+  f.action = 'https://formsubmit.co/' + encodeURIComponent(ownerMail);
+  f.target = '_blank';
+  const fields = {
+    _subject: '[MY HOTEL] Kích hoạt nhận thông báo đặt phòng tự động',
+    'Hệ thống': 'MY HOTEL RESORT',
+    'Email nhận thông báo': ownerMail,
+    'Hướng dẫn': 'Sau khi hoàn tất bước xác nhận trên trang này, hãy mở hộp thư Gmail của bạn và bấm nút Activate Form!'
+  };
+  Object.keys(fields).forEach(k => {
+    const inp = document.createElement('input');
+    inp.type = 'hidden';
+    inp.name = k;
+    inp.value = fields[k];
+    f.appendChild(inp);
+  });
+  document.body.appendChild(f);
+  f.submit();
+  f.remove();
+  toast('🔓 Đã mở trang kích hoạt FormSubmit ở tab mới! Sau khi gửi xong, hãy mở Gmail bấm Activate Form.');
 }
 
 function huongDanGAS() {
-  const code = `function doPost(e) {
-  var d = JSON.parse(e.postData.contents);
-  MailApp.sendEmail({
-    to: d.to,
-    cc: d.cc || "",
-    subject: d.subject,
-    body: d.body,
-    htmlBody: d.html || ""
-  });
-  return ContentService.createTextOutput("OK");
+  const ownerMail = ((S && S.settings && S.settings.ownerEmail) || 'qbao308.01@gmail.com').trim();
+  const code = `// 1. Bấm nút "Chạy" (Run) hàm kichHoatQuyenGuiMail này 1 lần để cấp quyền gửi Gmail
+function kichHoatQuyenGuiMail() {
+  MailApp.sendEmail("${ownerMail}", "[MY HOTEL] Đã cấp quyền gửi mail tự động!", "Kết nối Gmail với hệ thống MY HOTEL thành công 100%!");
+}
+
+// 2. Hàm nhận lệnh từ Website MY HOTEL để gửi mail đi cho bất kỳ khách hàng nào
+function doPost(e) {
+  try {
+    var d = JSON.parse(e.postData.contents);
+    var opts = {
+      to: String(d.to || "").trim(),
+      subject: d.subject || "[MY HOTEL] Thông báo đặt phòng",
+      body: d.body || ""
+    };
+    if (d.cc && String(d.cc).trim()) opts.cc = String(d.cc).trim();
+    if (d.html && String(d.html).trim()) opts.htmlBody = d.html;
+    if (d.replyTo && String(d.replyTo).trim()) opts.replyTo = String(d.replyTo).trim();
+    MailApp.sendEmail(opts);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+  }
 }`;
   modal(
-    '🚀 Hướng dẫn bật Auto Gửi Email tới Khách & Chủ KS (1 phút)',
+    '🚀 Bật Gửi Mail Đi Tự Động 100% Tới Mọi Khách Hàng (Miễn phí 1 phút)',
     `
-    <p class="mut" style="margin:0 0 8px;font-size:13px">
-      💡 <b>Lưu ý:</b> Email gửi về hộp thư của bạn (<code>${esc((S.settings && S.settings.ownerEmail) || 'qbao308.01@gmail.com')}</code>) đã được bật tự động qua <b>FormSubmit</b>. Nếu bạn muốn hệ thống tự động gửi email từ chính Gmail của bạn tới cả email bất kỳ của khách hàng, hãy dán đoạn mã dưới đây vào Google Apps Script:
+    <p class="mut" style="margin:0 0 8px;font-size:13px;line-height:1.5">
+      💡 Vì website chạy tĩnh trên GitHub Pages (không có máy chủ SMTP riêng), bạn chỉ cần gắn đoạn mã 15 dòng dưới đây vào <b>Google Apps Script</b> để Gmail của bạn (<code>${esc(ownerMail)}</code>) tự động gửi thư xác nhận sang trọng tới <b>bất kỳ email nào của khách hàng</b>:
     </p>
-    <ol style="padding-left:18px;font-size:13.5px;line-height:1.65;margin:0 0 12px">
+    <ol style="padding-left:18px;font-size:13.5px;line-height:1.65;margin:0 0 8px">
       <li>Mở <a href="https://script.google.com/home/start" target="_blank" rel="noopener" style="color:var(--gold);font-weight:700">script.google.com</a> → Bấm <b>Dự án mới (New project)</b>.</li>
-      <li>Xóa đoạn mã cũ và dán đoạn mã bên dưới vào:</li>
+      <li>Xóa hết mã cũ, dán đoạn mã bên dưới vào và bấm biểu tượng 💾 <b>Lưu</b>:</li>
     </ol>
-    <textarea id="gas_code_box" rows="9" readonly style="font-family:monospace;font-size:12.5px">${code}</textarea>
-    <div style="margin:6px 0 12px">
-      <button type="button" class="bt sm" onclick="navigator.clipboard.writeText(document.getElementById('gas_code_box').value);toast('📋 Đã sao chép mã Apps Script!')">📋 Sao chép đoạn mã trên</button>
+    <textarea id="gas_code_box" rows="10" readonly style="font-family:monospace;font-size:12px">${esc(code)}</textarea>
+    <div style="margin:6px 0 10px">
+      <button type="button" class="bt pr sm" onclick="navigator.clipboard.writeText(document.getElementById('gas_code_box').value);toast('📋 Đã sao chép mã Apps Script!')">📋 Sao chép đoạn mã chuẩn</button>
     </div>
     <ol start="3" style="padding-left:18px;font-size:13.5px;line-height:1.65;margin:0">
-      <li>Bấm nút <b>Triển khai (Deploy)</b> → <b>Tùy chọn triển khai mới (New deployment)</b>.</li>
-      <li>Chọn loại: <b>Ứng dụng web (Web app)</b> → Mục <i>Ai có quyền truy cập</i> chọn <b>Bất kỳ ai (Anyone)</b> → Bấm <b>Triển khai</b> và Cấp quyền Gmail.</li>
-      <li>Copy đường link <code>https://script.google.com/macros/s/.../exec</code> dán vào ô <b>Google Apps Script Web App URL</b> trong Cài đặt và bấm Lưu.</li>
+      <li>Trên thanh công cụ Apps Script, chọn hàm <code>kichHoatQuyenGuiMail</code> rồi bấm <b>Chạy (Run)</b> → Bấm <i>Xem lại quyền (Review permissions) → Chọn Gmail của bạn → Nâng cao (Advanced) → Đi tới dự án → Cho phép (Allow)</i>.</li>
+      <li>Bấm nút xanh <b>Triển khai (Deploy)</b> ở góc phải trên → <b>Tùy chọn triển khai mới (New deployment)</b>.</li>
+      <li>Bấm biểu tượng bánh răng ⚙️ chọn loại: <b>Ứng dụng web (Web app)</b> → Ô <i>Ai có quyền truy cập (Who has access)</i> bắt buộc chọn <b>Bất kỳ ai (Anyone)</b> → Bấm <b>Triển khai</b>.</li>
+      <li>Copy đường link kết thúc bằng chữ <code>/exec</code> dán vào ô <b>Google Apps Script Web App URL</b> trong tab <b>Cài đặt</b> (hoặc gửi link đó vào khung chat này để mình gắn cứng vào code cho mọi máy đều chạy!).</li>
     </ol>
     `,
     null,
@@ -2575,38 +2658,77 @@ function bookingEmailHTML(b) {
   `;
 }
 
+async function sendViaGAS(gasUrl, payload) {
+  const url = String(gasUrl || '').trim();
+  if (!url.startsWith('https://script.google.com/')) {
+    throw new Error('Link Google Apps Script không hợp lệ.');
+  }
+  if (!url.includes('/exec')) {
+    throw new Error('Bạn đang dán link chỉnh sửa (/edit). Hãy bấm Triển khai -> Ứng dụng web để lấy link kết thúc bằng /exec!');
+  }
+  const resp = await fetch(url, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  const txt = await resp.text();
+  if (txt && (txt.includes('<!DOCTYPE html') || txt.includes('accounts.google.com'))) {
+    throw new Error('Apps Script chưa được cấp quyền "Bất kỳ ai (Anyone)" hoặc bạn chưa bấm Chạy hàm kichHoatQuyenGuiMail để cấp quyền Gmail!');
+  }
+  try {
+    const j = JSON.parse(txt);
+    if (j && j.ok === false) throw new Error(j.error || 'Lỗi từ Google Apps Script');
+  } catch (e) {
+    if (e && e.message && !e.message.includes('JSON')) throw e;
+  }
+  return true;
+}
+
 function openMailtoFallback(b, reasonMsg) {
   const s = S.settings || DEFAULT_SETTINGS;
-  const targetTo = (b.email || s.ownerEmail || 'qbao308.01@gmail.com').trim();
+  const ownerMail = (s.ownerEmail || 'qbao308.01@gmail.com').trim();
+  const targetTo = (b.email || ownerMail).trim();
+  const ccParam = (b.email && ownerMail && b.email.trim() !== ownerMail) ? `&cc=${encodeURIComponent(ownerMail)}` : '';
   const subject = `[${s.hotelName || 'MY HOTEL'}] Xác nhận đặt phòng ${b.id}`;
   const body = bookingEmailText(b);
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetTo)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetTo)}${ccParam}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const mailtoUrl = `mailto:${encodeURIComponent(targetTo)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const isOutboundMissing = reasonMsg === 'outbound_not_configured';
   const isNeedActivate = reasonMsg && String(reasonMsg).toLowerCase().includes('activation');
 
   modal(
-    `📧 Gửi Email Xác Nhận Đặt Phòng — ${esc(b.ten)}`,
+    `📧 Gửi Email Xác Nhận Đi Cho Khách — ${esc(b.ten)}`,
     `
-    ${isNeedActivate ? `
+    ${isOutboundMissing ? `
       <div style="background:rgba(234,179,8,0.15);border:1px solid var(--wn);padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.55">
-        🔔 <b>Cần kích hoạt lần đầu trong Gmail của bạn:</b><br>
-        Hệ thống <b>FormSubmit</b> vừa gửi một email có tiêu đề <b>"Activate Form"</b> tới hộp thư <b>${esc(s.ownerEmail || 'qbao308.01@gmail.com')}</b> (hãy kiểm tra cả mục <b>Thư rác / Spam</b> hoặc <b>Quảng cáo</b>).<br>
-        👉 Bạn chỉ cần mở email đó và bấm nút <b>"Activate Form"</b> 1 lần duy nhất, từ đơn sau hệ thống sẽ tự động gửi ngầm 100%!<br>
-        <i>Hoặc nếu muốn tự động gửi từ chính Gmail của bạn tới mọi email khách hàng mà không cần qua FormSubmit, hãy bấm nút <b>"⚙️ Cài Google Apps Script (1 phút)"</b> bên dưới.</i>
+        💡 <b>Chưa gắn cổng gửi mail tự động đi cho khách:</b><br>
+        • Bấm nút vàng <b>"✉️ Mở Gmail Web gửi ngay"</b> bên dưới để gửi thư xác nhận đã soạn sẵn tới <b>${esc(targetTo)}</b> ngay lập tức!<br>
+        • Hoặc bấm <b>"⚙️ Bật Auto Gửi Gmail 100% (1 phút)"</b> để từ đơn sau hệ thống tự động gửi ngầm không cần bấm tay.
+      </div>
+    ` : isNeedActivate ? `
+      <div style="background:rgba(234,179,8,0.15);border:1px solid var(--wn);padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.55">
+        🔔 <b>Cần kích hoạt nhận mail FormSubmit hoặc bật Apps Script:</b><br>
+        FormSubmit chỉ dùng để gửi thông báo <b>về</b> chủ khách sạn (cần bấm kích hoạt 1 lần). Để gửi mail xác nhận <b>đi cho khách hàng (${esc(targetTo)})</b>, bạn hãy bấm nút gửi qua Gmail bên dưới hoặc cài Google Apps Script (1 phút).
+      </div>
+    ` : reasonMsg ? `
+      <div style="background:rgba(220,38,38,0.12);border:1px solid var(--bz);padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.55">
+        ⚠ <b>Chi tiết lỗi gửi tự động:</b> ${esc(reasonMsg)}<br>
+        Bạn có thể bấm nút bên dưới để gửi ngay qua Gmail Web trong lúc kiểm tra lại cấu hình.
       </div>
     ` : ''}
     <div style="background:color-mix(in srgb, var(--bd) 30%, transparent);padding:12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.6">
-      <div><b>Người nhận:</b> ${esc(targetTo)}</div>
+      <div><b>Gửi đến (To):</b> ${esc(targetTo)}</div>
       <div><b>Tiêu đề:</b> ${esc(subject)}</div>
     </div>
     <label>Nội dung email xác nhận gửi khách
       <textarea id="em_preview_box" rows="8" readonly style="font-size:13px;line-height:1.5;font-family:inherit">${esc(body)}</textarea>
     </label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <a href="${gmailUrl}" target="_blank" rel="noopener" class="bt pr" onclick="setBookingEmailStatus('${escJs(b.id)}','sent');toast('✅ Đã mở Gmail Web để gửi mail xác nhận')">✉️ Mở Gmail Web gửi ngay (1 chạm)</a>
-      <a href="${mailtoUrl}" class="bt" onclick="setBookingEmailStatus('${escJs(b.id)}','sent')">📨 Mở Ứng dụng Mail</a>
+      <a href="${gmailUrl}" target="_blank" rel="noopener" class="bt pr" onclick="setBookingEmailStatus('${escJs(b.id)}','sent');dlg.close();toast('✅ Đã mở cửa sổ Gmail soạn sẵn cho khách!')">✉️ Mở Gmail Web gửi ngay (1 chạm)</a>
+      <a href="${mailtoUrl}" class="bt" onclick="setBookingEmailStatus('${escJs(b.id)}','sent');dlg.close()">📨 Mở Ứng dụng Mail</a>
       <button type="button" class="bt" onclick="navigator.clipboard.writeText(document.getElementById('em_preview_box').value);toast('📋 Đã sao chép nội dung email!')">📋 Sao chép</button>
-      <button type="button" class="bt sm" onclick="dlg.close();huongDanGAS()">⚙️ Cài Google Apps Script (Auto 100%)</button>
+      <button type="button" class="bt sm" onclick="dlg.close();huongDanGAS()">⚙️ Bật Auto Gửi Gmail 100% (1 phút)</button>
     </div>
     `,
     null,
@@ -2616,102 +2738,142 @@ function openMailtoFallback(b, reasonMsg) {
 }
 
 function testAndActivateEmail() {
+  if (!guardQL()) return;
+  saveSettingsFromInputs(true);
   const s = S.settings || DEFAULT_SETTINGS;
-  const ownerMail = (val('st_owner_email') || s.ownerEmail || 'qbao308.01@gmail.com').trim();
-  const gasUrl = (val('st_gas_url') || s.gasMailUrl || '').trim();
-  if (gasUrl && gasUrl.startsWith('https://script.google.com/')) {
+  const ownerMail = (s.ownerEmail || 'qbao308.01@gmail.com').trim();
+  const gasUrl = (s.gasMailUrl || '').trim();
+
+  // 1. Kiểm tra nếu đã điền Google Apps Script URL
+  if (gasUrl) {
     toast('⏳ Đang gửi email thử nghiệm qua Google Apps Script...');
-    fetch(gasUrl, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        to: ownerMail,
-        subject: '[MY HOTEL] Kiểm tra kết nối gửi Email tự động thành công!',
-        body: 'Xin chúc mừng! Hệ thống gửi email tự động của MY HOTEL qua Google Apps Script đã hoạt động 100%.'
-      })
+    sendViaGAS(gasUrl, {
+      to: ownerMail,
+      subject: '[MY HOTEL] Kiểm tra gửi Email tự động thành công 100%!',
+      body: 'Xin chúc mừng! Hệ thống gửi email tự động đi cho khách hàng của MY HOTEL qua Google Apps Script đã hoạt động hoàn hảo.'
     }).then(() => {
-      toast(`✅ Đã gửi email test qua Google Apps Script tới ${ownerMail}!`);
-    }).catch(() => {
-      toast('❌ Lỗi kết nối Google Apps Script URL!');
+      render();
+      toast(`✅ Đã gửi email thật thành công tới ${ownerMail}! Hãy kiểm tra hộp thư đến của bạn.`);
+    }).catch(err => {
+      modal(
+        '❌ Chưa gửi được qua Google Apps Script',
+        `<p style="color:var(--bz);line-height:1.6"><b>Nguyên nhân:</b> ${esc(err.message || String(err))}</p>
+         <p style="font-size:13.5px;line-height:1.6">Hãy bấm nút bên dưới để xem lại đoạn mã chuẩn (không lỗi trường CC rỗng) và nhớ chọn <b>Ai có quyền truy cập: Bất kỳ ai (Anyone)</b> khi Triển khai Web App.</p>`,
+        () => { setTimeout(huongDanGAS, 100); },
+        '📖 Xem lại mã chuẩn & Hướng dẫn'
+      );
     });
     return;
   }
 
-  toast(`⏳ Đang kiểm tra kết nối FormSubmit tới ${ownerMail}...`);
-  fetch(`https://formsubmit.co/ajax/${encodeURIComponent(ownerMail)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify({
-      _subject: '[MY HOTEL] Kích hoạt & Kiểm tra hệ thống gửi Email tự động',
-      _template: 'table',
-      'Trạng thái': '✅ Đã kết nối thành công hệ thống thông báo MY HOTEL RESORT',
-      'Email nhận': ownerMail,
-      'Thời gian': fmtT(Date.now())
-    })
-  }).then(r => r.json()).then(res => {
-    if (res && (res.success === true || res.success === 'true')) {
-      toast(`✅ Đã gửi email test thành công tới hộp thư ${ownerMail}!`);
-    } else {
-      modal(
-        '🔔 Cần bấm nút "Activate Form" trong Gmail của bạn',
-        `
-        <p style="line-height:1.6">Hệ thống <b>FormSubmit</b> báo: <b style="color:var(--wn)">${esc((res && res.message) || 'Cần kích hoạt email lần đầu')}</b></p>
-        <ol style="line-height:1.7;padding-left:20px">
-          <li>Mở hộp thư Gmail <b>${esc(ownerMail)}</b> (kiểm tra cả mục <b>Thư rác / Spam</b> và <b>Quảng cáo</b>).</li>
-          <li>Tìm email từ <b>FormSubmit</b> có tiêu đề <b>"Activate Form"</b> (dành cho tên miền <code>wuocbao.github.io</code>).</li>
-          <li>Bấm vào nút <b>"Activate Form"</b> trong email đó. Sau khi bấm xong, mọi đơn đặt phòng sẽ tự động gửi email về hộp thư của bạn!</li>
-        </ol>
-        `,
-        null,
-        null,
-        'Đã hiểu'
-      );
+  // 2. Kiểm tra nếu đã điền EmailJS
+  if (s.ejsService && s.ejsTemplate && s.ejsKey) {
+    if (typeof emailjs === 'undefined') {
+      toast('❌ Không tải được thư viện EmailJS trên trình duyệt!');
+      return;
     }
-  }).catch(err => {
-    toast('❌ Không thể kết nối dịch vụ FormSubmit: ' + err.message);
-  });
+    toast('⏳ Đang gửi email thử nghiệm qua EmailJS...');
+    emailjs.send(s.ejsService, s.ejsTemplate, {
+      to_email: ownerMail,
+      email: ownerMail,
+      user_email: ownerMail,
+      reply_to: ownerMail,
+      to_name: 'Quản lý MY HOTEL',
+      name: 'Quản lý MY HOTEL',
+      hotel_name: s.hotelName || 'MY HOTEL RESORT',
+      subject: '[MY HOTEL] Kiểm tra EmailJS thành công!',
+      room_type: 'VIP Suite',
+      room_number: 'Phòng 16',
+      checkin_date: fmtD(new Date().toLocaleDateString('en-CA')),
+      nights: '2 đêm',
+      hotline: s.hotline || '0901 888 900',
+      booking_id: 'TEST_EJS',
+      staff_name: cur ? cur.n : 'Quản lý',
+      message: 'Xin chúc mừng! Cấu hình gửi mail đi qua EmailJS của MY HOTEL đã hoạt động 100%.'
+    }, { publicKey: s.ejsKey }).then(() => {
+      render();
+      toast(`✅ Đã gửi email test qua EmailJS thành công tới ${ownerMail}!`);
+    }).catch(err => {
+      const detail = (err && (err.text || err.message)) || JSON.stringify(err);
+      modal(
+        '❌ Lỗi cấu hình EmailJS',
+        `<p style="color:var(--bz);line-height:1.6"><b>EmailJS phản hồi:</b> ${esc(detail)}</p>
+         <p style="font-size:13.5px;line-height:1.6">💡 Hãy kiểm tra lại <b>Service ID</b>, <b>Template ID</b>, <b>Public Key</b>, và đảm bảo trong Email Template trên emailjs.com ô <b>To Email</b> được điền là <code>{{to_email}}</code>.</p>`,
+        null,
+        null,
+        'Đóng'
+      );
+    });
+    return;
+  }
+
+  // 3. Chưa điền cả Apps Script lẫn EmailJS -> Hướng dẫn rõ ràng
+  modal(
+    '📧 Hướng dẫn bật Gửi Mail Đi Tự Động cho Khách Hàng',
+    `
+    <p style="line-height:1.6;font-size:14px">
+      Hiện tại bạn <b>chưa điền Link Google Apps Script</b> và <b>chưa điền mã EmailJS</b>:
+    </p>
+    <ul style="line-height:1.7;font-size:13.5px;padding-left:20px">
+      <li><b>Để gửi mail xác nhận ĐI tới bất kỳ email nào của khách hàng:</b> Bấm nút <b>"🚀 Tạo Link Google Apps Script (1 phút)"</b> bên dưới, làm theo 4 bước và dán link <code>.../exec</code> vào ô URL.</li>
+      <li><b>Nếu chỉ muốn kích hoạt nhận thông báo đơn mới VỀ hộp thư <code>${esc(ownerMail)}</code> qua FormSubmit:</b> Bấm nút <b>"🔓 Mở trang Kích hoạt FormSubmit"</b>, hoàn tất xác nhận rồi mở Gmail bấm <i>Activate Form</i>.</li>
+    </ul>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button type="button" class="bt pr" onclick="dlg.close();huongDanGAS()">🚀 Tạo Link Google Apps Script (Khuyên dùng)</button>
+      <button type="button" class="bt" onclick="dlg.close();activateFormSubmitDirect()">🔓 Mở trang Kích hoạt FormSubmit</button>
+    </div>
+    `,
+    null,
+    null,
+    'Đóng'
+  );
 }
 
-function sendBookingConfirmEmail(b) {
+function sendBookingConfirmEmail(b, forceInteractive) {
   if (!b) return;
   const s = S.settings || DEFAULT_SETTINGS;
   const ownerMail = (s.ownerEmail || 'qbao308.01@gmail.com').trim();
   const guestMail = (b.email || '').trim();
   const subject = `[${s.hotelName || 'MY HOTEL'}] Xác nhận đặt phòng ${b.id} - ${b.ten}`;
   const est = calcBookingEstAmount(b);
+  const roomAssignedStr = Array.isArray(b.assignedRooms) && b.assignedRooms.length
+    ? b.assignedRooms.map(x => 'Phòng ' + x).join(', ')
+    : (b.assignedRoom ? `Phòng ${b.assignedRoom}` : 'Sẽ được xếp khi nhận phòng');
 
-  // 1. Gửi qua Google Apps Script Web App URL (Gửi được cho cả email khách & CC về email chủ KS)
+  // 1. Gửi tự động 100% qua Google Apps Script Web App URL (Gửi thẳng tới email khách & CC về chủ KS)
   if (s.gasMailUrl && s.gasMailUrl.startsWith('https://script.google.com/')) {
-    fetch(s.gasMailUrl.trim(), {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        to: guestMail || ownerMail,
-        cc: (guestMail && ownerMail && guestMail !== ownerMail) ? ownerMail : '',
-        subject,
-        body: bookingEmailText(b),
-        html: bookingEmailHTML(b)
-      })
+    sendViaGAS(s.gasMailUrl, {
+      to: guestMail || ownerMail,
+      cc: (guestMail && ownerMail && guestMail !== ownerMail) ? ownerMail : '',
+      replyTo: ownerMail,
+      subject,
+      body: bookingEmailText(b),
+      html: bookingEmailHTML(b)
     }).then(() => {
       setBookingEmailStatus(b.id, 'sent');
-      toast(`📧 Đã tự động gửi email xác nhận tới ${guestMail || ownerMail}`);
+      toast(`📧 Đã tự động gửi email xác nhận đi tới ${guestMail || ownerMail}!`);
     }).catch(e => {
       console.warn('GAS mail error:', e);
       setBookingEmailStatus(b.id, 'failed');
+      openMailtoFallback(b, e && e.message ? e.message : String(e));
     });
     return;
   }
 
-  // 2. Gửi qua EmailJS (nếu đã cấu hình 3 mã EmailJS)
+  // 2. Gửi tự động 100% qua EmailJS (nếu đã cấu hình 3 mã EmailJS)
   if (s.ejsService && s.ejsTemplate && s.ejsKey && typeof emailjs !== 'undefined') {
+    const targetRecipient = guestMail || ownerMail;
     emailjs.send(s.ejsService, s.ejsTemplate, {
-      to_email: guestMail || ownerMail,
+      to_email: targetRecipient,
+      email: targetRecipient,
+      user_email: targetRecipient,
+      reply_to: ownerMail,
       to_name: b.ten,
+      name: b.ten,
+      subject,
       hotel_name: s.hotelName,
       room_type: b.loai || '',
-      room_number: b.assignedRoom ? `Phòng ${b.assignedRoom}` : 'Sẽ được xếp khi nhận phòng',
+      room_number: roomAssignedStr,
       checkin_date: fmtD(b.ngay),
       nights: bkDur(b),
       hotline: s.hotline,
@@ -2720,64 +2882,62 @@ function sendBookingConfirmEmail(b) {
       message: bookingEmailText(b)
     }, { publicKey: s.ejsKey }).then(() => {
       setBookingEmailStatus(b.id, 'sent');
-      toast(`📧 Đã tự động gửi email xác nhận tới ${guestMail || ownerMail}`);
+      toast(`📧 Đã tự động gửi email xác nhận đi tới ${targetRecipient}!`);
     }).catch(e => {
       console.warn('EmailJS error:', e);
+      const errDetail = (e && (e.text || e.message)) || 'Lỗi kết nối EmailJS';
       setBookingEmailStatus(b.id, 'failed');
+      openMailtoFallback(b, 'EmailJS: ' + errDetail);
     });
     return;
   }
 
-  // 3. Tự động gửi qua FormSubmit AJAX về Email chủ khách sạn (và CC cho khách)
-  const targetEndpoint = ownerMail || guestMail;
-  if (!targetEndpoint) return;
+  // 3. Nếu chưa cấu hình Google Apps Script hoặc EmailJS:
+  // 3a. Gửi thông báo ngầm về hộp thư chủ KS (FormSubmit) nếu đã kích hoạt
+  if (ownerMail) {
+    fetch(`https://formsubmit.co/ajax/${encodeURIComponent(ownerMail)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: subject,
+        _template: 'table',
+        _cc: (guestMail && guestMail !== ownerMail) ? guestMail : undefined,
+        _replyto: guestMail || undefined,
+        'Trạng thái đơn': '✅ ĐÃ DUYỆT & XÁC NHẬN ĐẶT PHÒNG',
+        'Mã đặt phòng': b.id,
+        'Họ tên khách hàng': b.ten,
+        'Số điện thoại': b.sdt,
+        'Email khách hàng': guestMail || 'Không có',
+        'Loại phòng': b.loai || 'Thường',
+        'Phòng được xếp': roomAssignedStr,
+        'Ngày nhận phòng': `${fmtD(b.ngay)} (${b.kieu === 'gio' ? 'lúc ' + (b.gioVao || '14:00') : 'từ 14:00'})`,
+        'Thời lượng thuê': `${b.kieu === 'gio' ? 'Theo giờ' : 'Theo ngày'} – ${bkDur(b)}`,
+        'Tổng tiền tạm tính': money(est.total),
+        'Nội dung xác nhận': bookingEmailText(b)
+      })
+    }).then(r => r.json()).then(res => {
+      if (!guestMail && res && (res.success === true || res.success === 'true')) {
+        setBookingEmailStatus(b.id, 'sent');
+        toast(`📧 Đã gửi thông báo xác nhận về hộp thư quản lý ${ownerMail}!`);
+      }
+    }).catch(() => {});
+  }
 
-  fetch(`https://formsubmit.co/ajax/${encodeURIComponent(targetEndpoint)}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    },
-    body: JSON.stringify({
-      _subject: subject,
-      _template: 'table',
-      _cc: (guestMail && guestMail !== targetEndpoint) ? guestMail : undefined,
-      _replyto: guestMail || undefined,
-      'Trạng thái đơn': '✅ ĐÃ DUYỆT & XÁC NHẬN ĐẶT PHÒNG',
-      'Mã đặt phòng': b.id,
-      'Họ tên khách hàng': b.ten,
-      'Số điện thoại': b.sdt,
-      'Email khách hàng': guestMail || 'Không có',
-      'Loại phòng': b.loai || 'Thường',
-      'Phòng được xếp': b.assignedRoom ? `Phòng ${b.assignedRoom}` : 'Xếp khi nhận phòng',
-      'Ngày nhận phòng': `${fmtD(b.ngay)} (${b.kieu === 'gio' ? 'lúc ' + (b.gioVao || '14:00') : 'từ 14:00'})`,
-      'Thời lượng thuê': `${b.kieu === 'gio' ? 'Theo giờ' : 'Theo ngày'} – ${bkDur(b)}`,
-      'Tổng tiền tạm tính': money(est.total),
-      'Ghi chú của khách': b.note || 'Không có',
-      'Nhân viên duyệt': cur ? cur.n : 'Lễ tân',
-      'Nội dung xác nhận': bookingEmailText(b)
-    })
-  }).then(r => r.json()).then(res => {
-    if (res && (res.success === true || res.success === 'true')) {
-      setBookingEmailStatus(b.id, 'sent');
-      toast(`📧 Đã tự động gửi email xác nhận về ${targetEndpoint}${guestMail && guestMail !== targetEndpoint ? ' (CC: ' + guestMail + ')' : ''}!`);
-    } else {
-      console.warn('FormSubmit requires activation or returned false:', res);
-      setBookingEmailStatus(b.id, 'need_activate');
-      openMailtoFallback(b, res && res.message);
-    }
-  }).catch(err => {
-    console.warn('Auto email fallback warning:', err);
+  // 3b. Vì FormSubmit không thể tự gửi thư đi tới email riêng của khách (chưa xác minh), mở ngay hộp thoại gửi nhanh 1 chạm qua Gmail cho khách!
+  if (guestMail || forceInteractive) {
     setBookingEmailStatus(b.id, 'manual');
-    openMailtoFallback(b);
-  });
+    setTimeout(() => openMailtoFallback(b, 'outbound_not_configured'), 150);
+  } else {
+    setBookingEmailStatus(b.id, 'unavailable');
+  }
 }
 
 function guiLaiEmail(id) {
+  if (!guard()) return;
   const b = BK.find(x => x.id === id);
   if (!b) return;
   setBookingEmailStatus(id, 'sending');
-  sendBookingConfirmEmail(b);
+  sendBookingConfirmEmail(b, true);
 }
 
 // Thời lượng đặt phòng: theo ngày (đêm) hoặc theo giờ
