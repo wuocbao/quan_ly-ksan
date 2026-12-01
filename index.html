@@ -949,9 +949,10 @@ html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
   </div>
 </dialog>
 
-<script src="config.js"></script>
+<script src="config.js?v=20261201b"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const dlg = $('dlg'), dlg_room = $('dlg_room');
@@ -1317,26 +1318,51 @@ async function sendBook() {
     }
   }
 
-  // 3. Tự động gửi thông báo đơn đặt phòng mới về Email chủ khách sạn (qbao308.01@gmail.com) & CC cho khách
+  // 3. Tự động gửi thông báo đơn đặt phòng mới cho Khách hàng & Chủ khách sạn (hỗ trợ Google Apps Script, EmailJS & FormSubmit)
   try {
     const sData = JSON.parse(localStorage.getItem('ks_web_v1') || '{}');
-    const st = (sData && sData.settings) || {};
+    let savedMailCfg = {};
+    try { savedMailCfg = JSON.parse(localStorage.getItem('ks_email_cfg') || '{}'); } catch (e) {}
+    const st = Object.assign({}, window.EMAIL_CONFIG || {}, savedMailCfg, (sData && sData.settings) || {});
     const ownerMail = (st.ownerEmail || 'qbao308.01@gmail.com').trim();
     const gasUrl = (st.gasMailUrl || '').trim();
-    const subj = `[MY HOTEL] Yêu cầu đặt phòng mới ${id} - ${ten} (${sdt})`;
+    const subj = `[MY HOTEL] Tiếp nhận yêu cầu đặt phòng ${id} - ${ten}`;
     const durStr = kieu === 'gio' ? `${sl} giờ (nhận lúc ${gioVao})` : `${sl} đêm`;
-    if (gasUrl && gasUrl.startsWith('https://script.google.com/')) {
+    const mailBodyText = `Kính gửi Quý khách ${ten},\n\nMY HOTEL RESORT đã tiếp nhận yêu cầu đặt phòng trực tuyến của Quý khách:\n• Mã đặt phòng: ${id}\n• Chi nhánh: ${branch}\n• Hạng phòng: ${loai} (${soPhong} phòng)\n• Ngày nhận phòng: ${ngay} (${durStr})\n• Hình thức thanh toán: ${payMode}\n\nBộ phận Lễ tân trực 24/7 sẽ liên hệ xác nhận và xếp phòng cho Quý khách trong 5–10 phút.\nHotline hỗ trợ: 0901 888 900`;
+
+    if (gasUrl && gasUrl.startsWith('https://script.google.com/') && gasUrl.includes('/exec')) {
       fetch(gasUrl, {
         method: 'POST',
-        mode: 'no-cors',
+        redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           to: email || ownerMail,
-          cc: (email && email !== ownerMail) ? ownerMail : '',
+          cc: (email && ownerMail && email !== ownerMail) ? ownerMail : '',
+          replyTo: ownerMail,
           subject: subj,
-          body: `MY HOTEL đã tiếp nhận yêu cầu đặt phòng ${id}\n• Khách hàng: ${ten} (${sdt})\n• Chi nhánh: ${branch}\n• Hạng phòng: ${loai} (${soPhong} phòng)\n• Ngày nhận: ${ngay} (${durStr})\n• Thanh toán: ${payMode}`
+          body: mailBodyText
         })
       }).catch(() => {});
+    } else if (st.ejsService && st.ejsTemplate && st.ejsKey && typeof emailjs !== 'undefined') {
+      const targetRecip = email || ownerMail;
+      emailjs.send(st.ejsService, st.ejsTemplate, {
+        to_email: targetRecip,
+        email: targetRecip,
+        user_email: targetRecip,
+        reply_to: ownerMail,
+        to_name: ten,
+        name: ten,
+        subject: subj,
+        hotel_name: 'MY HOTEL RESORT',
+        room_type: `${loai} (${soPhong} phòng)`,
+        room_number: 'Đang chờ lễ tân xếp phòng',
+        checkin_date: ngay,
+        nights: durStr,
+        hotline: '0901 888 900',
+        booking_id: id,
+        staff_name: 'Hệ thống Đặt phòng Online',
+        message: mailBodyText
+      }, { publicKey: st.ejsKey }).catch(() => {});
     } else if (ownerMail) {
       fetch(`https://formsubmit.co/ajax/${encodeURIComponent(ownerMail)}`, {
         method: 'POST',
