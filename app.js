@@ -2604,21 +2604,72 @@ function calcBookingEstAmount(b) {
   return { rate, qty, roomsCnt, extraFee, extraFeePerRoom, disc, total, deposit, depositPerRoom };
 }
 
+function getPublicRoomServiceBaseUrl() {
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    const cleanPath = location.pathname
+      .replace(/\/admin\/?(index\.html)?$/i, '/quantri.html')
+      .replace(/\/index\.html$/i, '/quantri.html');
+    const finalPath = cleanPath.endsWith('.html')
+      ? cleanPath
+      : (cleanPath.replace(/\/+$/, '') + '/quantri.html');
+    return location.origin + finalPath;
+  }
+  return 'https://wuocbao.github.io/quan_ly-ksan/quantri.html';
+}
+
+function getBookingQrRooms(b) {
+  if (!b) return [];
+  const baseUrl = getPublicRoomServiceBaseUrl();
+  const rawNums = Array.isArray(b.assignedRooms) && b.assignedRooms.length
+    ? b.assignedRooms
+    : (b.assignedRoom ? [b.assignedRoom] : []);
+  const phoneDigits = String(b.sdt || '').replace(/\D/g, '');
+  return rawNums.map(ma => {
+    const num = Number(ma);
+    const r = S && Array.isArray(S.rooms) ? room(num) : null;
+    const pin = (r && r.k && r.k.sdt)
+      ? getRoomQrToken(r)
+      : (phoneDigits.length >= 4 ? phoneDigits.slice(-4) : ('mh' + (num * 73 + 19).toString(36)));
+    const menuUrl = `${baseUrl}#phong-${num}-${pin}`;
+    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=${encodeURIComponent(menuUrl)}`;
+    return {
+      ma: num,
+      loai: r ? r.loai : (b.loai || 'Thường'),
+      pin,
+      menuUrl,
+      qrImgUrl
+    };
+  });
+}
+
 function bookingEmailText(b) {
   const s = S.settings || DEFAULT_SETTINGS;
   const est = calcBookingEstAmount(b);
+  const qrRooms = getBookingQrRooms(b);
+  const roomStr = qrRooms.length
+    ? qrRooms.map(q => `Phòng ${q.ma}`).join(', ')
+    : (b.assignedRoom ? `Phòng ${b.assignedRoom}` : '');
+  const qrTextBlock = qrRooms.length
+    ? `\n🍽️ MÃ QR & LINK GỌI ĐỒ ĂN TẬN PHÒNG (Sử dụng ngay sau khi Check-in):\n` +
+      qrRooms.map(q =>
+        `• Phòng ${q.ma} (${q.loai} · Mã PIN: ${q.pin}):\n` +
+        `  - Link mở thực đơn gọi món & chat Lễ tân: ${q.menuUrl}\n` +
+        `  - Hình ảnh Mã QR phòng: ${q.qrImgUrl}`
+      ).join('\n') + '\n'
+    : `\n🍽️ TIỆN ÍCH GỌI MÓN QR: Ngay sau khi xếp phòng và Check-in, Quý khách có thể quét mã QR đặt tại phòng để gọi đồ ăn, thức uống và chat với lễ tân 24/7.\n`;
+
   return `Kính gửi Quý khách ${b.ten},
 
 ${s.hotelName || 'MY HOTEL'} xin xác nhận đơn đặt phòng trực tuyến của Quý khách đã được DUYỆT.
 
 • Mã đơn đặt phòng: ${b.id}
-• Họ và tên khách: ${b.ten} (${b.sdt})
-• Loại phòng: ${b.loai || '—'}${b.assignedRoom ? `\n• Số phòng đã xếp: Phòng ${b.assignedRoom}` : ''}
+• Họ và tên khách: ${b.ten} (${b.sdt})${b.branch ? `\n• Chi nhánh: ${b.branch}` : ''}
+• Loại phòng: ${b.loai || '—'}${est.roomsCnt > 1 ? ` (${est.roomsCnt} phòng)` : ''}${roomStr ? `\n• Số phòng đã xếp: ${roomStr}` : ''}
 • Ngày nhận phòng: ${fmtD(b.ngay)} (${b.kieu === 'gio' ? 'lúc ' + (b.gioVao || '14:00') : 'từ 14:00'})
 • Hình thức thuê: ${b.kieu === 'gio' ? 'Theo giờ' : 'Theo ngày'} – ${bkDur(b)}
 • Tạm tính tiền phòng: ${money(est.total)}${est.disc ? ' (Đã giảm 15% ưu đãi từ 3 đêm)' : ''}
-
-Khi đến nhận phòng, Quý khách vui lòng mang theo CCCD/Hộ chiếu. Sau khi Check-in, Quý khách có thể quét mã QR trong phòng để gọi món và chat với lễ tân 24/7.
+${qrTextBlock}
+Khi đến nhận phòng, Quý khách vui lòng mang theo CCCD/Hộ chiếu.
 
 Mọi thắc mắc xin liên hệ hotline ${s.hotline || ''}${s.email ? ' hoặc email ' + s.email : ''}.
 Địa chỉ: ${s.hotelAddress || ''}
@@ -2630,11 +2681,36 @@ ${cur ? cur.n : 'Lễ tân'} – ${s.hotelName || 'MY HOTEL'}`;
 function bookingEmailHTML(b) {
   const s = S.settings || DEFAULT_SETTINGS;
   const est = calcBookingEstAmount(b);
+  const qrRooms = getBookingQrRooms(b);
+  const roomStr = qrRooms.length
+    ? qrRooms.map(q => `Phòng ${q.ma}`).join(', ')
+    : (b.assignedRoom ? `Phòng ${esc(b.assignedRoom)}` : 'Sẽ thông báo khi Check-in');
+
+  const qrSectionHTML = qrRooms.length ? `
+    <div style="margin:18px 0;padding:16px;background:#f8fafc;border:2px dashed #d4a343;border-radius:12px;text-align:center">
+      <div style="font-size:15px;font-weight:bold;color:#0f2b48;margin-bottom:4px">🍽️ MÃ QR GỌI ĐỒ ĂN &amp; DỊCH VỤ TẠI PHÒNG</div>
+      <div style="font-size:12.5px;color:#475569;margin-bottom:12px">Quét mã QR dưới đây (hoặc bấm nút mở thực đơn) sau khi Check-in để gọi đồ ăn, nước uống nóng sốt lên tận phòng &amp; chat Lễ tân 24/7</div>
+      ${qrRooms.map(q => `
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin:10px auto;max-width:280px">
+          <div style="font-weight:bold;color:#b88b30;font-size:15px;margin-bottom:6px">PHÒNG ${q.ma} (${esc(q.loai)})</div>
+          <img src="${esc(q.qrImgUrl)}" width="180" height="180" alt="Mã QR gọi món Phòng ${q.ma}" style="display:block;margin:0 auto 8px;border-radius:8px;border:1px solid #f1f5f9">
+          <div style="font-size:12px;color:#64748b;margin-bottom:10px">Mã PIN xác thực phòng: <b style="color:#0f2b48;letter-spacing:1px">${esc(q.pin)}</b></div>
+          <a href="${esc(q.menuUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:9px 16px;background:#d4a343;color:#1b1405;text-decoration:none;font-weight:bold;border-radius:8px;font-size:13px">🍽️ Mở Menu Gọi Đồ Ăn Phòng ${q.ma}</a>
+        </div>
+      `).join('')}
+      <div style="font-size:11.5px;color:#64748b;margin-top:6px">* Lưu ý: Thực đơn gọi món qua QR sẽ tự động mở khóa ngay khi Quý khách hoàn tất thủ tục nhận phòng (Check-in) tại quầy lễ tân.</div>
+    </div>
+  ` : `
+    <div style="margin:16px 0;padding:12px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;font-size:13px;color:#92400e">
+      🍽️ <b>Tiện ích gọi đồ ăn qua QR tại phòng:</b> Mã QR gọi món riêng của phòng sẽ được gửi ngay khi lễ tân xếp số phòng cụ thể (hoặc Quý khách quét trực tiếp mã QR đặt tại bàn trong phòng sau khi Check-in).
+    </div>
+  `;
+
   return `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #d9e3dc;border-radius:12px;overflow:hidden;color:#1e293b">
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #d9e3dc;border-radius:12px;overflow:hidden;color:#1e293b;background:#ffffff">
       <div style="background:#0f2b48;color:#ffffff;padding:18px 22px;border-bottom:3px solid #d4a343">
         <h2 style="margin:0;color:#d4a343;font-family:Georgia,serif">${esc(s.hotelName || 'MY HOTEL RESORT')}</h2>
-        <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1">Xác nhận đặt phòng trực tuyến thành công</p>
+        <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1">Xác nhận đặt phòng &amp; Mã QR dịch vụ tại phòng</p>
       </div>
       <div style="padding:20px 22px;font-size:14px;line-height:1.6">
         <p>Kính gửi Quý khách <b>${esc(b.ten)}</b>,</p>
@@ -2642,12 +2718,14 @@ function bookingEmailHTML(b) {
         <table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px">
           <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Mã đơn đặt phòng</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b>${esc(b.id)}</b></td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Khách hàng</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b>${esc(b.ten)}</b> · ${esc(b.sdt)}</td></tr>
-          <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Hạng phòng</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b>${esc(b.loai)}</b></td></tr>
-          <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Số phòng được xếp</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b style="color:#16a34a">${b.assignedRoom ? 'Phòng ' + esc(b.assignedRoom) : 'Sẽ thông báo khi Check-in'}</b></td></tr>
+          ${b.branch ? `<tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Chi nhánh</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b>${esc(b.branch)}</b></td></tr>` : ''}
+          <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Hạng phòng</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b>${esc(b.loai)}</b>${est.roomsCnt > 1 ? ` (${est.roomsCnt} phòng)` : ''}</td></tr>
+          <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Số phòng được xếp</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b style="color:#16a34a">${roomStr}</b></td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Ngày nhận phòng</td><td style="padding:8px;border-bottom:1px solid #e2e8f0">${fmtD(b.ngay)} (${b.kieu === 'gio' ? 'lúc ' + esc(b.gioVao || '14:00') : 'từ 14:00'})</td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Thời lượng lưu trú</td><td style="padding:8px;border-bottom:1px solid #e2e8f0">${b.kieu === 'gio' ? 'Theo giờ' : 'Theo ngày'} – <b>${bkDur(b)}</b></td></tr>
           <tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#64748b">Tổng tiền tạm tính</td><td style="padding:8px;border-bottom:1px solid #e2e8f0"><b style="color:#b88b30;font-size:15px">${money(est.total)}</b>${est.disc ? ' <small style="color:#16a34a">(Giảm 15%)</small>' : ''}</td></tr>
         </table>
+        ${qrSectionHTML}
         <p>Khi đến nhận phòng, Quý khách vui lòng xuất trình <b>CCCD/Hộ chiếu</b> tại quầy lễ tân.</p>
         <p style="margin-bottom:0">Trân trọng,<br><b>${esc(cur ? cur.n : 'Lễ tân')} – ${esc(s.hotelName || 'MY HOTEL RESORT')}</b></p>
       </div>
@@ -2685,6 +2763,28 @@ async function sendViaGAS(gasUrl, payload) {
   return true;
 }
 
+async function copyRichBookingEmail(bookingId) {
+  const b = BK.find(x => x.id === bookingId);
+  if (!b) return;
+  const html = bookingEmailHTML(b);
+  const text = bookingEmailText(b);
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      const item = new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' })
+      });
+      await navigator.clipboard.write([item]);
+      toast('🖼️ Đã chép Thư Đẹp kèm Ảnh Mã QR! Bạn chỉ cần nhấn Ctrl+V vào ô soạn thư Gmail.');
+      return;
+    }
+  } catch (e) {}
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('📋 Đã sao chép nội dung email kèm link QR!');
+  } catch (e) {}
+}
+
 function openMailtoFallback(b, reasonMsg) {
   const s = S.settings || DEFAULT_SETTINGS;
   const ownerMail = (s.ownerEmail || 'qbao308.01@gmail.com').trim();
@@ -2692,10 +2792,30 @@ function openMailtoFallback(b, reasonMsg) {
   const ccParam = (b.email && ownerMail && b.email.trim() !== ownerMail) ? `&cc=${encodeURIComponent(ownerMail)}` : '';
   const subject = `[${s.hotelName || 'MY HOTEL'}] Xác nhận đặt phòng ${b.id}`;
   const body = bookingEmailText(b);
+  const qrRooms = getBookingQrRooms(b);
   const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetTo)}${ccParam}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const mailtoUrl = `mailto:${encodeURIComponent(targetTo)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const isOutboundMissing = reasonMsg === 'outbound_not_configured';
   const isNeedActivate = reasonMsg && String(reasonMsg).toLowerCase().includes('activation');
+
+  const qrPreviewHTML = qrRooms.length ? `
+    <div style="background:color-mix(in srgb, var(--gold) 12%, transparent);border:1px dashed var(--gold);border-radius:10px;padding:10px 12px;margin-bottom:12px;text-align:center">
+      <div style="font-size:13px;font-weight:700;color:var(--gold);margin-bottom:6px">🍽️ Mã QR Gọi Đồ Ăn Tận Phòng Đính Kèm Theo Email</div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        ${qrRooms.map(q => `
+          <div style="background:#fff;color:#0f2b48;padding:8px 10px;border-radius:8px;border:1px solid #e2e8f0;font-size:12px">
+            <b>Phòng ${q.ma}</b> · PIN: <b>${esc(q.pin)}</b><br>
+            <img src="${esc(q.qrImgUrl)}" alt="QR Phòng ${q.ma}" style="width:110px;height:110px;display:block;margin:4px auto">
+          </div>
+        `).join('')}
+      </div>
+      <small class="mut" style="display:block;margin-top:6px">💡 Khi gửi tự động bằng Google Apps Script (hoặc bấm <b>"🖼️ Chép Thư Đẹp kèm Ảnh QR"</b> rồi nhấn <b>Ctrl+V</b> vào Gmail), khách hàng sẽ nhận được nguyên khung ảnh mã QR này trong thư!</small>
+    </div>
+  ` : `
+    <div style="background:rgba(234,179,8,0.12);border:1px dashed var(--wn);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12.5px">
+      💡 Đơn này chưa được xếp số phòng cụ thể. Hãy bấm <b>"Xếp phòng ngay"</b> trước để hệ thống tự động tạo và đính kèm <b>Mã QR gọi đồ ăn của đúng phòng</b> vào email cho khách!
+    </div>
+  `;
 
   modal(
     `📧 Gửi Email Xác Nhận Đi Cho Khách — ${esc(b.ten)}`,
@@ -2703,13 +2823,13 @@ function openMailtoFallback(b, reasonMsg) {
     ${isOutboundMissing ? `
       <div style="background:rgba(234,179,8,0.15);border:1px solid var(--wn);padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.55">
         💡 <b>Chưa gắn cổng gửi mail tự động đi cho khách:</b><br>
-        • Bấm nút vàng <b>"✉️ Mở Gmail Web gửi ngay"</b> bên dưới để gửi thư xác nhận đã soạn sẵn tới <b>${esc(targetTo)}</b> ngay lập tức!<br>
-        • Hoặc bấm <b>"⚙️ Bật Auto Gửi Gmail 100% (1 phút)"</b> để từ đơn sau hệ thống tự động gửi ngầm không cần bấm tay.
+        • Bấm <b>"✉️ Mở Gmail Web gửi ngay"</b> bên dưới (hoặc bấm <b>"🖼️ Chép Thư Đẹp kèm Ảnh QR"</b> rồi dán <code>Ctrl+V</code> vào Gmail) để gửi ngay cho <b>${esc(targetTo)}</b>!<br>
+        • Hoặc bấm <b>"⚙️ Bật Auto Gửi Gmail 100% (1 phút)"</b> để từ đơn sau hệ thống tự động gửi ngầm kèm ảnh QR không cần bấm tay.
       </div>
     ` : isNeedActivate ? `
       <div style="background:rgba(234,179,8,0.15);border:1px solid var(--wn);padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.55">
         🔔 <b>Cần kích hoạt nhận mail FormSubmit hoặc bật Apps Script:</b><br>
-        FormSubmit chỉ dùng để gửi thông báo <b>về</b> chủ khách sạn (cần bấm kích hoạt 1 lần). Để gửi mail xác nhận <b>đi cho khách hàng (${esc(targetTo)})</b>, bạn hãy bấm nút gửi qua Gmail bên dưới hoặc cài Google Apps Script (1 phút).
+        FormSubmit chỉ dùng để gửi thông báo <b>về</b> chủ khách sạn. Để gửi mail xác nhận kèm ảnh QR <b>đi cho khách hàng (${esc(targetTo)})</b>, bạn hãy bấm nút gửi qua Gmail bên dưới hoặc cài Google Apps Script (1 phút).
       </div>
     ` : reasonMsg ? `
       <div style="background:rgba(220,38,38,0.12);border:1px solid var(--bz);padding:10px 12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.55">
@@ -2717,18 +2837,19 @@ function openMailtoFallback(b, reasonMsg) {
         Bạn có thể bấm nút bên dưới để gửi ngay qua Gmail Web trong lúc kiểm tra lại cấu hình.
       </div>
     ` : ''}
-    <div style="background:color-mix(in srgb, var(--bd) 30%, transparent);padding:12px;border-radius:10px;margin-bottom:12px;font-size:13px;line-height:1.6">
+    ${qrPreviewHTML}
+    <div style="background:color-mix(in srgb, var(--bd) 30%, transparent);padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:13px;line-height:1.6">
       <div><b>Gửi đến (To):</b> ${esc(targetTo)}</div>
       <div><b>Tiêu đề:</b> ${esc(subject)}</div>
     </div>
-    <label>Nội dung email xác nhận gửi khách
-      <textarea id="em_preview_box" rows="8" readonly style="font-size:13px;line-height:1.5;font-family:inherit">${esc(body)}</textarea>
+    <label>Nội dung email xác nhận gửi khách (đã kèm Link &amp; Mã QR gọi món)
+      <textarea id="em_preview_box" rows="7" readonly style="font-size:12.5px;line-height:1.5;font-family:inherit">${esc(body)}</textarea>
     </label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <a href="${gmailUrl}" target="_blank" rel="noopener" class="bt pr" onclick="setBookingEmailStatus('${escJs(b.id)}','sent');dlg.close();toast('✅ Đã mở cửa sổ Gmail soạn sẵn cho khách!')">✉️ Mở Gmail Web gửi ngay (1 chạm)</a>
+      <a href="${gmailUrl}" target="_blank" rel="noopener" class="bt pr" onclick="copyRichBookingEmail('${escJs(b.id)}');setBookingEmailStatus('${escJs(b.id)}','sent');dlg.close()">✉️ Mở Gmail Web gửi ngay</a>
+      <button type="button" class="bt" onclick="copyRichBookingEmail('${escJs(b.id)}')">🖼️ Chép Thư Đẹp kèm Ảnh QR</button>
       <a href="${mailtoUrl}" class="bt" onclick="setBookingEmailStatus('${escJs(b.id)}','sent');dlg.close()">📨 Mở Ứng dụng Mail</a>
-      <button type="button" class="bt" onclick="navigator.clipboard.writeText(document.getElementById('em_preview_box').value);toast('📋 Đã sao chép nội dung email!')">📋 Sao chép</button>
-      <button type="button" class="bt sm" onclick="dlg.close();huongDanGAS()">⚙️ Bật Auto Gửi Gmail 100% (1 phút)</button>
+      <button type="button" class="bt sm" onclick="dlg.close();huongDanGAS()">⚙️ Bật Auto Gửi Gmail 100%</button>
     </div>
     `,
     null,
@@ -2743,17 +2864,33 @@ function testAndActivateEmail() {
   const s = S.settings || DEFAULT_SETTINGS;
   const ownerMail = (s.ownerEmail || 'qbao308.01@gmail.com').trim();
   const gasUrl = (s.gasMailUrl || '').trim();
+  const sampleBooking = {
+    id: 'BK_TEST_QR',
+    ten: 'Khách Hàng Thử Nghiệm',
+    sdt: s.hotline || '0901888900',
+    email: ownerMail,
+    branch: 'CN TP. Hồ Chí Minh (451 Lê Văn Việt)',
+    loai: 'VIP',
+    soPhong: 1,
+    assignedRoom: 16,
+    assignedRooms: [16],
+    ngay: new Date().toLocaleDateString('en-CA'),
+    kieu: 'ngay',
+    dem: 2
+  };
+  const sampleQr = getBookingQrRooms(sampleBooking)[0];
 
   // 1. Kiểm tra nếu đã điền Google Apps Script URL
   if (gasUrl) {
-    toast('⏳ Đang gửi email thử nghiệm qua Google Apps Script...');
+    toast('⏳ Đang gửi email mẫu kèm Mã QR Phòng 16 qua Google Apps Script...');
     sendViaGAS(gasUrl, {
       to: ownerMail,
-      subject: '[MY HOTEL] Kiểm tra gửi Email tự động thành công 100%!',
-      body: 'Xin chúc mừng! Hệ thống gửi email tự động đi cho khách hàng của MY HOTEL qua Google Apps Script đã hoạt động hoàn hảo.'
+      subject: '[MY HOTEL] Kiểm tra Email Xác Nhận Đặt Phòng (Kèm Mã QR Gọi Món)!',
+      body: bookingEmailText(sampleBooking),
+      html: bookingEmailHTML(sampleBooking)
     }).then(() => {
       render();
-      toast(`✅ Đã gửi email thật thành công tới ${ownerMail}! Hãy kiểm tra hộp thư đến của bạn.`);
+      toast(`✅ Đã gửi email mẫu kèm Mã QR Phòng 16 tới ${ownerMail}! Hãy kiểm tra hộp thư.`);
     }).catch(err => {
       modal(
         '❌ Chưa gửi được qua Google Apps Script',
@@ -2772,27 +2909,31 @@ function testAndActivateEmail() {
       toast('❌ Không tải được thư viện EmailJS trên trình duyệt!');
       return;
     }
-    toast('⏳ Đang gửi email thử nghiệm qua EmailJS...');
+    toast('⏳ Đang gửi email thử nghiệm kèm QR qua EmailJS...');
     emailjs.send(s.ejsService, s.ejsTemplate, {
       to_email: ownerMail,
       email: ownerMail,
       user_email: ownerMail,
       reply_to: ownerMail,
-      to_name: 'Quản lý MY HOTEL',
-      name: 'Quản lý MY HOTEL',
+      to_name: sampleBooking.ten,
+      name: sampleBooking.ten,
       hotel_name: s.hotelName || 'MY HOTEL RESORT',
-      subject: '[MY HOTEL] Kiểm tra EmailJS thành công!',
+      subject: '[MY HOTEL] Kiểm tra EmailJS kèm Mã QR Phòng thành công!',
       room_type: 'VIP Suite',
       room_number: 'Phòng 16',
-      checkin_date: fmtD(new Date().toLocaleDateString('en-CA')),
+      checkin_date: fmtD(sampleBooking.ngay),
       nights: '2 đêm',
       hotline: s.hotline || '0901 888 900',
-      booking_id: 'TEST_EJS',
+      booking_id: sampleBooking.id,
       staff_name: cur ? cur.n : 'Quản lý',
-      message: 'Xin chúc mừng! Cấu hình gửi mail đi qua EmailJS của MY HOTEL đã hoạt động 100%.'
+      qr_room_url: sampleQr ? sampleQr.menuUrl : '',
+      qr_image_url: sampleQr ? sampleQr.qrImgUrl : '',
+      qr_pin: sampleQr ? sampleQr.pin : '',
+      html_message: bookingEmailHTML(sampleBooking),
+      message: bookingEmailText(sampleBooking)
     }, { publicKey: s.ejsKey }).then(() => {
       render();
-      toast(`✅ Đã gửi email test qua EmailJS thành công tới ${ownerMail}!`);
+      toast(`✅ Đã gửi email test kèm QR qua EmailJS tới ${ownerMail}!`);
     }).catch(err => {
       const detail = (err && (err.text || err.message)) || JSON.stringify(err);
       modal(
@@ -2809,13 +2950,13 @@ function testAndActivateEmail() {
 
   // 3. Chưa điền cả Apps Script lẫn EmailJS -> Hướng dẫn rõ ràng
   modal(
-    '📧 Hướng dẫn bật Gửi Mail Đi Tự Động cho Khách Hàng',
+    '📧 Hướng dẫn bật Gửi Mail Đi Tự Động (Kèm Ảnh Mã QR Phòng)',
     `
     <p style="line-height:1.6;font-size:14px">
       Hiện tại bạn <b>chưa điền Link Google Apps Script</b> và <b>chưa điền mã EmailJS</b>:
     </p>
     <ul style="line-height:1.7;font-size:13.5px;padding-left:20px">
-      <li><b>Để gửi mail xác nhận ĐI tới bất kỳ email nào của khách hàng:</b> Bấm nút <b>"🚀 Tạo Link Google Apps Script (1 phút)"</b> bên dưới, làm theo 4 bước và dán link <code>.../exec</code> vào ô URL.</li>
+      <li><b>Để tự động gửi thư xác nhận HTML sang trọng KÈM ẢNH MÃ QR GỌI ĐỒ ĂN TẠI PHÒNG tới bất kỳ email nào của khách hàng:</b> Bấm nút <b>"🚀 Tạo Link Google Apps Script (1 phút)"</b> bên dưới, làm theo hướng dẫn và dán link <code>.../exec</code> vào ô URL.</li>
       <li><b>Nếu chỉ muốn kích hoạt nhận thông báo đơn mới VỀ hộp thư <code>${esc(ownerMail)}</code> qua FormSubmit:</b> Bấm nút <b>"🔓 Mở trang Kích hoạt FormSubmit"</b>, hoàn tất xác nhận rồi mở Gmail bấm <i>Activate Form</i>.</li>
     </ul>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
@@ -2836,11 +2977,13 @@ function sendBookingConfirmEmail(b, forceInteractive) {
   const guestMail = (b.email || '').trim();
   const subject = `[${s.hotelName || 'MY HOTEL'}] Xác nhận đặt phòng ${b.id} - ${b.ten}`;
   const est = calcBookingEstAmount(b);
-  const roomAssignedStr = Array.isArray(b.assignedRooms) && b.assignedRooms.length
-    ? b.assignedRooms.map(x => 'Phòng ' + x).join(', ')
+  const qrRooms = getBookingQrRooms(b);
+  const firstQr = qrRooms[0] || null;
+  const roomAssignedStr = qrRooms.length
+    ? qrRooms.map(q => 'Phòng ' + q.ma).join(', ')
     : (b.assignedRoom ? `Phòng ${b.assignedRoom}` : 'Sẽ được xếp khi nhận phòng');
 
-  // 1. Gửi tự động 100% qua Google Apps Script Web App URL (Gửi thẳng tới email khách & CC về chủ KS)
+  // 1. Gửi tự động 100% qua Google Apps Script Web App URL (Gửi thẳng tới email khách & CC về chủ KS, có sẵn ảnh Mã QR phòng)
   if (s.gasMailUrl && s.gasMailUrl.startsWith('https://script.google.com/')) {
     sendViaGAS(s.gasMailUrl, {
       to: guestMail || ownerMail,
@@ -2851,7 +2994,7 @@ function sendBookingConfirmEmail(b, forceInteractive) {
       html: bookingEmailHTML(b)
     }).then(() => {
       setBookingEmailStatus(b.id, 'sent');
-      toast(`📧 Đã tự động gửi email xác nhận đi tới ${guestMail || ownerMail}!`);
+      toast(`📧 Đã tự động gửi email xác nhận (kèm Mã QR phòng) tới ${guestMail || ownerMail}!`);
     }).catch(e => {
       console.warn('GAS mail error:', e);
       setBookingEmailStatus(b.id, 'failed');
@@ -2879,10 +3022,14 @@ function sendBookingConfirmEmail(b, forceInteractive) {
       hotline: s.hotline,
       booking_id: b.id,
       staff_name: cur ? cur.n : 'Lễ tân',
+      qr_room_url: firstQr ? firstQr.menuUrl : '',
+      qr_image_url: firstQr ? firstQr.qrImgUrl : '',
+      qr_pin: firstQr ? firstQr.pin : '',
+      html_message: bookingEmailHTML(b),
       message: bookingEmailText(b)
     }, { publicKey: s.ejsKey }).then(() => {
       setBookingEmailStatus(b.id, 'sent');
-      toast(`📧 Đã tự động gửi email xác nhận đi tới ${targetRecipient}!`);
+      toast(`📧 Đã tự động gửi email xác nhận (kèm Mã QR phòng) tới ${targetRecipient}!`);
     }).catch(e => {
       console.warn('EmailJS error:', e);
       const errDetail = (e && (e.text || e.message)) || 'Lỗi kết nối EmailJS';
